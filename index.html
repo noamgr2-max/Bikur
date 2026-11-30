@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ביקור בנכס</title>
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ביקור בנכס">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+:root{
+  --bg:#EDF1F5; --surface:#FFFFFF; --surface2:#F5F7FA; --text:#14212E; --muted:#5B6B7C; --line:#D3DCE6;
+  --accent:#1F3864; --accent-text:#FFFFFF; --good:#2E7D4F; --warn:#B4601A; --neutral:#3F5B7A; --danger:#B3261E;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1720; --surface:#17222E; --surface2:#1D2A38; --text:#E5ECF3; --muted:#93A4B6; --line:#2B3B4C;
+    --accent:#8DB0E6; --accent-text:#0F1720; --good:#62C08A; --warn:#E59A55; --neutral:#8FA9C8; --danger:#F08A80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1720; --surface:#17222E; --surface2:#1D2A38; --text:#E5ECF3; --muted:#93A4B6; --line:#2B3B4C;
+  --accent:#8DB0E6; --accent-text:#0F1720; --good:#62C08A; --warn:#E59A55; --neutral:#8FA9C8; --danger:#F08A80;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 80px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Assistant",Arial,sans-serif;font-size:17px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--accent);color:var(--accent-text);padding:12px 16px;display:flex;gap:10px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--accent)}
+.top h1{margin:0;font-size:21px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{border:1.5px solid color-mix(in srgb,var(--accent-text) 45%,transparent);background:transparent;color:var(--accent-text);border-radius:8px;padding:7px 12px;font-size:15px;font-weight:600;white-space:nowrap}
+.tbtn.solid{background:var(--accent-text);color:var(--accent);border-color:var(--accent-text)}
+main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
+.visits{display:grid;gap:10px}
+.visit{display:flex;flex-direction:column;gap:2px;text-align:start;width:100%;background:var(--surface);border:1.5px solid var(--line);border-inline-start:6px solid var(--accent);border-radius:12px;padding:14px 16px}
+.visit .t{font-weight:700;font-size:18px}
+.visit .m{color:var(--muted);font-size:15px}
+.empty{background:var(--surface);border:2px dashed var(--line);border-radius:12px;padding:26px 20px;text-align:center}
+.empty h2{margin:0 0 6px;font-size:20px}
+.empty p{color:var(--muted);margin:0 0 16px}
+.btn{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:11px 16px;font-weight:600;min-height:48px}
+.btn.pri{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
+.btn.big{width:100%;font-size:18px;min-height:56px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap}
+.foot{margin-top:20px;color:var(--muted);font-size:14px;text-align:center}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;padding:6px}
+.sec{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.sec h3{margin:0 0 12px;font-size:18px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld>span{font-size:14px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:9px;padding:10px 12px;min-height:48px}
+.fld textarea{min-height:140px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);font-weight:600}
+.chip.on{color:#fff;border-color:transparent;background:var(--accent)}
+.chip.on[data-tone=good]{background:var(--good)}
+.chip.on[data-tone=warn]{background:var(--warn)}
+.chip.on[data-tone=neutral]{background:var(--neutral)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip.on{color:#0F1720}}
+:root[data-theme="dark"] .chip.on{color:#0F1720}
+.cats .chip{min-height:40px;padding:6px 12px;font-size:15px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin:12px 0}
+.ph{position:relative;aspect-ratio:1;border-radius:9px;overflow:hidden;background:var(--surface2)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .lbl{position:absolute;bottom:0;inset-inline:0;background:rgba(0,0,0,.55);color:#fff;font-size:13px;padding:2px 6px;text-align:center}
+.ph button{position:absolute;top:5px;inset-inline-start:5px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.media:empty{display:none}
+.mcard{display:flex;flex-direction:column;gap:6px}
+.mthumb{position:relative;aspect-ratio:4/3;border-radius:9px;overflow:hidden;background:var(--surface2)}
+.mthumb img,.mthumb video{width:100%;height:100%;object-fit:cover;display:block}
+.mthumb button{position:absolute;top:5px;inset-inline-start:5px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1;z-index:2}
+.mcard textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:15px;resize:vertical}
+.backup{margin-top:16px;background:var(--surface);border:1.5px solid var(--accent);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.backup span{color:var(--muted);font-size:15px}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(10,18,28,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg{background:var(--surface);border-radius:14px;padding:20px;width:min(360px,100%);text-align:center}
+.dlg h3{margin:0 0 6px}.dlg p{margin:0 0 14px;color:var(--muted);word-break:break-word}
+.saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
+.toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="tbtn hidden" id="backBtn" data-act="back">‹ ביקורים</button>
+  <h1 id="title">ביקורים בנכסים</h1>
+  <button class="tbtn solid" id="newBtn" data-act="new">ביקור חדש</button>
+</header>
+<main>
+  <section id="listView">
+    <div class="visits" id="visits"></div>
+    <div class="backup">
+      <b>גיבוי לקבצים בטלפון</b>
+      <span>הנתונים נשמרים במכשיר גם אחרי סגירה. בסוף היום כדאי לשמור גיבוי לקבצים, ליתר ביטחון.</span>
+      <div class="btnrow"><button class="btn pri" style="flex:1" data-act="backup">שמירת גיבוי</button><button class="btn" style="flex:1" data-act="restore">טעינת גיבוי</button></div>
+    </div>
+    <div class="foot">
+      הכול נשמר רק בטלפון שלך.<br>
+      <button class="linkbtn" data-act="xlsx">ייצוא סיכום כל הביקורים לאקסל</button>
+      <button class="linkbtn" data-act="allphotos">ייצוא כל התמונות</button><br>
+      <button class="linkbtn" data-act="clearall">מחיקת כל הביקורים</button>
+    </div>
+  </section>
+  <section id="formView" class="hidden"></section>
+</main>
+<input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="gal" accept="image/*" multiple class="hidden">
+<input type="file" id="vcam" accept="video/*" capture="environment" class="hidden">
+<input type="file" id="restoreInput" accept=".zip,application/zip" class="hidden">
+<input type="file" id="vgal" accept="video/*" class="hidden">
+<div class="ov hidden" id="saveOv"><div class="dlg"><h3 id="saveTitle">הקובץ מוכן</h3><p id="saveName"></p><div class="btnrow" style="justify-content:center"><button class="btn pri" id="saveGo">שמירה</button><button class="btn" id="saveCancel">ביטול</button></div></div></div>
+<div class="toast hidden" id="toast" role="status"></div>
+<script>
+
+// ---------- ZIP (store) ----------
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+const enc = new TextEncoder();
+function zipParts(files) {
+  const now = new Date();
+  const dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  let cdSize = 0; central.forEach(p => cdSize += p.length);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+  return parts.concat(central, [new Uint8Array(e.buffer)]);
+}
+function concatParts(parts) { let n = 0; parts.forEach(p => n += p.length); const o = new Uint8Array(n); let i = 0; parts.forEach(p => { o.set(p, i); i += p.length; }); return o; }
+
+// ---------- XLSX writer ----------
+function xEsc(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function colL(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+// cols: [{h, kind: 'text'|'num'|'money'}]; rows: arrays of values
+function buildXlsx(cols, rows, sheetName) {
+  const N = Math.max(cols.length, 1);
+  let sd = `<row r="1" ht="42" customHeight="1">` + cols.map((c, i) => `<c r="${colL(i)}1" s="2" t="inlineStr"><is><t>${xEsc(c.h)}</t></is></c>`).join('') + `</row>`;
+  rows.forEach((r, ri) => {
+    const rn = ri + 2;
+    sd += `<row r="${rn}" ht="25" customHeight="1">` + cols.map((c, i) => {
+      const ref = colL(i) + rn, v = r[i];
+      if (v === undefined || v === null || v === '') return `<c r="${ref}" s="1"/>`;
+      if (c.kind === 'num' || c.kind === 'money') {
+        const n = Number(String(v).replace(/[,₪\s]/g, ''));
+        if (String(v).trim() !== '' && isFinite(n)) return `<c r="${ref}" s="${c.kind === 'money' ? 3 : 1}"><v>${n}</v></c>`;
+      }
+      return `<c r="${ref}" s="1" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`;
+    }).join('') + `</row>`;
+  });
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="${NS}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="25" customHeight="1"/><cols><col min="1" max="${N}" width="15" style="1" customWidth="1"/></cols><sheetData>${sd}</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+  const fontX = (b, w) => `<font>${b ? '<b/>' : ''}<sz val="12"/>${w ? '<color rgb="FFFFFFFF"/>' : ''}<name val="David"/><family val="2"/><charset val="177"/></font>`;
+  const al = `<alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/>`;
+  const side = s => `<${s} style="thin"><color rgb="FFB4C6E7"/></${s}>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="${NS}"><fonts count="2">${fontX(0, 0)}${fontX(1, 1)}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">${al}</xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">${al}</xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al}</xf><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1">${al}</xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xEsc((sheetName || 'סקר דירות').slice(0, 31).replace(/[\\\/?*\[\]:]/g, ' '))}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+  return zipParts([
+    { name: '[Content_Types].xml', data: enc.encode(ct) },
+    { name: '_rels/.rels', data: enc.encode(rels) },
+    { name: 'xl/workbook.xml', data: enc.encode(wb) },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbRels) },
+    { name: 'xl/styles.xml', data: enc.encode(styles) },
+    { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) },
+  ]);
+}
+
+// ---------- XLSX / CSV reader ----------
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('not zip');
+  const count = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = {}; const dec = new TextDecoder();
+  for (let k = 0; k < count; k++) {
+    const method = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    out[name] = { method, raw: u8.subarray(start, start + cs) };
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function zEntryText(ent) {
+  if (!ent) return null;
+  if (ent.method === 0) return new TextDecoder().decode(ent.raw);
+  const s = new Blob([ent.raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(s).text();
+}
+function colIdx(ref) { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
+async function readXlsx(buf, parseXml) {
+  const z = await unzip(buf);
+  const ss = [];
+  const sst = await zEntryText(z['xl/sharedStrings.xml']);
+  if (sst) { const d = parseXml(sst); for (const si of Array.from(d.getElementsByTagName('si'))) ss.push(Array.from(si.getElementsByTagName('t')).map(t => t.textContent).join('')); }
+  let path = null;
+  try {
+    const wb = parseXml(await zEntryText(z['xl/workbook.xml']));
+    const first = wb.getElementsByTagName('sheet')[0];
+    const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rels = parseXml(await zEntryText(z['xl/_rels/workbook.xml.rels']));
+    for (const r of Array.from(rels.getElementsByTagName('Relationship'))) if (r.getAttribute('Id') === rid) { let t = r.getAttribute('Target'); path = t.startsWith('/') ? t.slice(1) : 'xl/' + t; }
+  } catch (e) { }
+  if (!path || !z[path]) path = Object.keys(z).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0];
+  const d = parseXml(await zEntryText(z[path]));
+  const rows = [];
+  for (const r of Array.from(d.getElementsByTagName('row'))) {
+    const arr = [];
+    for (const c of Array.from(r.getElementsByTagName('c'))) {
+      const i = colIdx(c.getAttribute('r')); if (i < 0) continue;
+      const t = c.getAttribute('t'); const vEl = c.getElementsByTagName('v')[0]; let v = vEl ? vEl.textContent : '';
+      if (t === 's') v = ss[+v] ?? '';
+      else if (t === 'inlineStr') v = Array.from(c.getElementsByTagName('t')).map(x => x.textContent).join('');
+      arr[i] = v;
+    }
+    const rn = +r.getAttribute('r') || rows.length + 1;
+    rows[rn - 1] = Array.from(arr, x => x ?? '');
+  }
+  return Array.from(rows, x => x || []);
+}
+function readCsv(text) {
+  text = text.replace(/^\uFEFF/, ''); const rows = []; let row = [], f = '', q = false;
+  const delim = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(f); f = ''; }
+    else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (ch !== '\r') f += ch;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const PRE_KEYS = ['subParcel', 'apt', 'floor', 'owner', 'area'];
+function headerKey(h) {
+  const n = String(h || '').replace(/[\s"'״׳\-_.()]/g, '');
+  if (!n) return null;
+  if (n.includes('תתחלקה') || n === 'תח') return 'subParcel';
+  if (n.includes('דירה') && !n.includes('שטח')) return 'apt';
+  if (n.includes('קומה')) return 'floor';
+  if (n.includes('בעל')) return 'owner';
+  if (n.includes('שטח')) return 'area';
+  return null;
+}
+function rowsToUnits(rows) {
+  let hi = -1, map = null;
+  for (let r = 0; r < Math.min(rows.length, 15); r++) {
+    const m = {}; let hits = 0;
+    (rows[r] || []).forEach((c, i) => { const k = headerKey(c); if (k && !(k in m)) { m[k] = i; hits++; } });
+    if (hits >= 2) { hi = r; map = m; break; }
+  }
+  if (!map) { map = { subParcel: 0, apt: 1, floor: 2, owner: 3, area: 4 }; hi = -1; }
+  const out = [];
+  for (let r = hi + 1; r < rows.length; r++) {
+    const row = rows[r] || []; const f = {};
+    for (const k of PRE_KEYS) { const v = map[k] !== undefined ? row[map[k]] : ''; f[k] = v === undefined || v === null ? '' : String(v).trim(); }
+    if (f.area && /^\d+\.\d{4,}$/.test(f.area)) f.area = String(Math.round(Number(f.area) * 100) / 100);
+    if (PRE_KEYS.some(k => f[k] !== '')) out.push(f);
+  }
+  return out;
+}
+
+let dbp = null;
+function db() { if (!dbp) dbp = new Promise((res, rej) => { setTimeout(() => rej(new Error('timeout')), 3000); if (!window.indexedDB) return rej(new Error('no idb')); const r = indexedDB.open('bikur-nechasim', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return dbp; }
+async function idb(mode, fn) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction('photos', mode); const req = fn(tx.objectStore('photos')); tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); }); }
+// photo store: IndexedDB, then localStorage, then memory for this session
+const memPhotos = {}; let warnedMem = false; const LSP = 'bikur-ph-';
+function blobToDataUrl(b) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
+function dataUrlToBlob(u) { const [h, d] = u.split(','); const bin = atob(d); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' }); }
+function lsSize() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { } return n; }
+async function photoPut(o) {
+  try { await idb('readwrite', s => s.put(o)); const chk = await idb('readonly', s => s.get(o.id)); if (chk) return; } catch (e) { }
+  try { if (lsSize() < 3200000) { const small = await shrink(o.blob, 1280, 0.7); localStorage.setItem(LSP + o.id, await blobToDataUrl(small)); return; } } catch (e) { }
+  memPhotos[o.id] = o;
+  if (!warnedMem) { warnedMem = true; alert('הטלפון לא מאפשר לשמור כאן תמונות באופן קבוע. התמונות יישמרו עד שתסגור את האפליקציה, לכן חשוב ללחוץ "ייצוא תמונות" לפני הסגירה.'); }
+}
+async function photoGet(id) {
+  if (memPhotos[id]) return memPhotos[id];
+  try { const o = await idb('readonly', s => s.get(id)); if (o) return o; } catch (e) { }
+  try { const d = localStorage.getItem(LSP + id); if (d) return { id, blob: dataUrlToBlob(d) }; } catch (e) { }
+  return null;
+}
+async function photoDel(id) { delete memPhotos[id]; try { localStorage.removeItem(LSP + id); } catch (e) { } try { await idb('readwrite', s => s.delete(id)); } catch (e) { } }
+async function photoClear() { for (const k in memPhotos) delete memPhotos[k]; try { Object.keys(localStorage).filter(k => k.startsWith(LSP)).forEach(k => localStorage.removeItem(k)); } catch (e) { } try { await idb('readwrite', s => s.clear()); } catch (e) { } }
+
+async function shrink(file, max = 1800, q = 0.85) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); return out || file;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+
+let dlNs = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(n => { dlNs = n; }).catch(() => { }); } catch (e) { }
+async function download(parts, name, type) {
+  const blob = new Blob(parts, { type });
+  if (dlNs) { try { await dlNs.save({ filename: name, data: blob }); return true; } catch (e) { if (e && e.code === 'declined') return false; } }
+  return await new Promise(resolve => {
+    const ov = $('#saveOv'); $('#saveName').textContent = name; ov.classList.remove('hidden');
+    const done = r => { ov.classList.add('hidden'); $('#saveGo').onclick = $('#saveCancel').onclick = null; resolve(r); };
+    $('#saveCancel').onclick = () => done(false);
+    $('#saveGo').onclick = async () => {
+      const file = new File([blob], name, { type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); done(true); return; }
+        catch (e) { if (e && e.name === 'AbortError') { done(false); return; } }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000); done(true);
+    };
+  });
+}
+
+// ---------- app ----------
+const KEY = 'bikur-nechasim-v1';
+const TYPES = ['מבנה תעשייה', 'מבנה משרדים', 'לוגיסטיקה ואחסנה', 'מסחר', 'שימוש מעורב', 'קרקע'];
+const BUILD = ['בטון', 'קונסטרוקציית פלדה', 'טרומי', 'משולב'];
+const OCC = ['מושכר', 'בשימוש הבעלים', 'פנוי', 'תפוסה חלקית'];
+const LIFT = ['אין', 'נוסעים', 'משא', 'נוסעים ומשא'];
+const YN = ['יש', 'אין'];
+const COND = ['שמור', 'משופץ', 'דרוש שיפוץ'];
+const CATS = ['כללי', 'חזית', 'מבט כללי', 'כניסה ולובי', 'משרדים', 'אולם ייצור', 'אחסון', 'רמפות טעינה', 'גג', 'חצר', 'חניה', 'מערכות', 'שירותים', 'ליקויים', 'סביבה'];
+let state = { visits: [] }, cur = null, cat = 'כללי';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const uid = () => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600); }
+function load() { try { const s = localStorage.getItem(KEY); if (s) state = JSON.parse(s); } catch (e) { } if (!Array.isArray(state.visits)) state.visits = []; for (const v of state.visits) for (const p of v.photos || []) if (!p.kind) { p.kind = p.cat === 'חזית' ? 'ext' : 'int'; p.caption = p.cat && p.cat !== 'כללי' ? p.cat : ''; } }
+let saveT;
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { toast('השמירה נכשלה: אין מקום פנוי'); return false; } }
+function persistSoon() { clearTimeout(saveT); saveT = setTimeout(() => { if (persist()) { const s = $('#savedNote'); if (s) s.textContent = 'נשמר ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); } }, 400); }
+const pad = n => String(n).padStart(2, '0');
+function nowTime() { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function heDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; }
+function vTitle(v) { return v.f.address || 'ביקור ללא כתובת'; }
+function folderName(v, i) { return ((v.f.address || 'ביקור ' + (i + 1)) + ' ' + heDate(v.f.date)).replace(/[\\/:*?"<>|]/g, '-').trim(); }
+
+// ---------- list ----------
+function renderList() {
+  cur = null;
+  $('#listView').classList.remove('hidden'); $('#formView').classList.add('hidden');
+  $('#backBtn').classList.add('hidden'); $('#newBtn').classList.remove('hidden');
+  $('#title').textContent = 'ביקורים בנכסים';
+  const box = $('#visits');
+  if (!state.visits.length) {
+    box.innerHTML = `<div class="empty"><h2>אין עדיין ביקורים</h2><p>לכל נכס פותחים עמוד ביקור, ממלאים פרטים ומצלמים. הכול נשמר אוטומטית.</p><button class="btn pri big" data-act="new">פתיחת ביקור חדש</button></div>`;
+    return;
+  }
+  box.innerHTML = state.visits.slice().reverse().map(v => {
+    const g = [v.f.gush && 'גוש ' + v.f.gush, v.f.helka && 'חלקה ' + v.f.helka, v.f.sub && 'תת חלקה ' + v.f.sub].filter(Boolean).join(', ');
+    return `<button class="visit" data-open="${v.id}"><span class="t">${esc(vTitle(v))}</span>
+      <span class="m">${esc([heDate(v.f.date), v.f.time].filter(Boolean).join(', '))}${v.photos.length ? ` · ${v.photos.length} קבצים` : ''}</span>
+      ${g ? `<span class="m">${esc(g)}</span>` : ''}</button>`;
+  }).join('');
+}
+
+// ---------- visit page ----------
+function inp(k, label, o = {}) {
+  const v = cur.f[k] ?? '';
+  return `<label class="fld${o.wide ? ' wide' : ''}"><span>${label}</span><input data-k="${k}" type="${o.type || 'text'}" inputmode="${o.im || 'text'}" value="${esc(v)}" autocomplete="off"${o.ph ? ` placeholder="${o.ph}"` : ''}></label>`;
+}
+function chips(k, label, opts, toneFn) {
+  const v = cur.f[k] || '';
+  return `<div class="fld wide"><span>${label}</span><div class="chips" data-k="${k}">${opts.map(o => `<button type="button" class="chip${v === o ? ' on' : ''}" data-v="${esc(o)}" data-tone="${toneFn ? toneFn(o) : ''}" aria-pressed="${v === o}">${o}</button>`).join('')}</div></div>`;
+}
+const condTone = o => o === 'משופץ' ? 'good' : o === 'דרוש שיפוץ' ? 'warn' : 'neutral';
+function renderVisit() {
+  $('#listView').classList.add('hidden'); const fv = $('#formView'); fv.classList.remove('hidden');
+  $('#backBtn').classList.remove('hidden'); $('#newBtn').classList.add('hidden');
+  $('#title').textContent = vTitle(cur);
+  const f = cur.f;
+  fv.innerHTML = `
+  <p class="saved" id="savedNote">נשמר אוטומטית</p>
+  <div class="sec"><h3>הנכס</h3><div class="grid">
+    ${inp('address', 'כתובת', { wide: true, ph: 'רחוב, מספר, עיר' })}
+  </div><div class="grid3" style="margin-top:12px">
+    ${inp('gush', 'גוש', { im: 'numeric' })}${inp('helka', 'חלקה', { im: 'numeric' })}${inp('sub', 'תת חלקה', { im: 'numeric' })}
+  </div><div class="grid" style="margin-top:12px">
+    ${chips('type', 'סוג נכס', TYPES)}
+    ${inp('floors', 'מספר קומות במבנה', { im: 'numeric' })}${inp('floor', 'קומת הנכס (אם לא כל המבנה)', { im: 'numeric' })}
+    ${inp('area', 'שטח בנוי (מ"ר)', { im: 'decimal' })}${inp('plot', 'שטח מגרש (מ"ר)', { im: 'decimal' })}
+    ${inp('height', 'גובה תקרה (מטר)', { im: 'decimal' })}${inp('year', 'שנת בנייה', { im: 'numeric' })}
+    ${chips('build', 'סוג בנייה', BUILD)}
+    ${chips('cond', 'מצב המבנה', COND, condTone)}
+    ${chips('lift', 'מעלית', LIFT)}
+    ${chips('ramps', 'רמפות או דלתות טעינה', YN)}
+    ${inp('parking', 'מקומות חניה', { im: 'numeric' })}
+  </div></div>
+  <div class="sec"><h3>שימוש ותפוסה</h3><div class="grid">
+    ${chips('occ', 'תפוסה', OCC)}
+    ${inp('tenant', 'שוכר או משתמש', { wide: true })}
+    ${inp('use', 'שימוש בפועל', { wide: true, ph: 'לדוגמה: ייצור מזון, משרדי הייטק' })}
+  </div></div>
+  <div class="sec"><h3>הביקור</h3><div class="grid">
+    ${inp('date', 'תאריך', { type: 'date' })}${inp('time', 'שעה', { type: 'time' })}
+    ${inp('present', 'נוכח בביקור')}${inp('phone', 'טלפון', { type: 'tel', im: 'tel' })}
+  </div></div>
+  <div class="sec"><h3>גבולות הנכס</h3><div class="grid">
+    ${inp('bN', 'מצפון')}${inp('bS', 'מדרום')}${inp('bE', 'ממזרח')}${inp('bW', 'ממערב')}
+  </div></div>
+  ${mediaSec('ext', 'תמונה חיצונית של הנכס', 'צילום')}
+  ${mediaSec('int', 'תמונות הנכס', 'צילום')}
+  ${mediaSec('vid', 'סרטון של הסביבה', 'צילום סרטון')}
+  <div class="sec"><h3>הערות</h3>
+    <label class="fld"><textarea data-k="notes" aria-label="הערות" placeholder="תיאור המבנה, מערכות, ליקויים, מה נאמר בביקור…">${esc(f.notes || '')}</textarea></label>
+  </div>
+  <div class="btnrow" style="justify-content:center;margin-top:16px">
+    <button class="btn" data-act="exportone">ייצוא התמונות של הביקור</button>
+    <button class="btn danger" data-act="delete">מחיקת הביקור</button>
+  </div>`;
+  renderPhotos();
+  window.scrollTo(0, 0);
+}
+const thumbs = {};
+const KINDS = { ext: 'תמונות חוץ', int: 'תמונות הנכס', vid: 'סרטונים' };
+function mediaSec(kind, title, btn) {
+  return `<div class="sec"><h3>${title}</h3><div class="media" data-media="${kind}"></div>
+    <div class="btnrow"><button class="btn pri" style="flex:2" data-capt="${kind}">${btn}</button><button class="btn" style="flex:1" data-gal="${kind}">מהגלריה</button></div></div>`;
+}
+async function thumbUrl(id) { if (thumbs[id]) return thumbs[id]; const o = await photoGet(id); if (!o) return ''; return thumbs[id] = URL.createObjectURL(o.blob); }
+async function renderPhotos(focusId) {
+  if (!cur) return; const v = cur;
+  for (const kind of Object.keys(KINDS)) {
+    const box = document.querySelector(`[data-media="${kind}"]`); if (!box) continue;
+    const list = v.photos.filter(p => p.kind === kind);
+    const urls = await Promise.all(list.map(p => thumbUrl(p.id).catch(() => '')));
+    if (cur !== v) return;
+    box.innerHTML = list.map((p, i) => `<div class="mcard"><div class="mthumb">${!urls[i] ? '' : kind === 'vid' ? `<video src="${urls[i]}" preload="metadata" playsinline controls></video>` : `<img src="${urls[i]}" alt="">`}<button type="button" data-phdel="${p.id}" aria-label="מחיקה">×</button></div>
+      <textarea data-capid="${p.id}" rows="2" placeholder="${kind === 'vid' ? 'תיאור הסרטון' : 'מה רואים בתמונה'}">${esc(p.caption || '')}</textarea></div>`).join('');
+  }
+  if (focusId) { const t = document.querySelector(`[data-capid="${focusId}"]`); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }
+}
+function openVisit(id) { cur = state.visits.find(v => v.id === id); if (cur) renderVisit(); }
+function newVisit() {
+  const v = { id: uid(), f: { date: today(), time: nowTime() }, photos: [], created: new Date().toISOString() };
+  state.visits.push(v); persist(); cur = v; renderVisit(); $('[data-k="address"]').focus();
+}
+let pendingKind = 'int';
+async function addMedia(files, kind) {
+  if (!files.length || !cur) return;
+  const v = cur; toast(kind === 'vid' ? 'שומר את הסרטון…' : 'שומר…');
+  let ok = 0, last = null;
+  for (const file of files) {
+    try {
+      let blob = file;
+      if (kind !== 'vid') { try { blob = await shrink(file); } catch (er) { blob = file; } }
+      const id = uid(); await photoPut({ id, unit: v.id, blob });
+      v.photos.push({ id, kind, caption: '', type: file.type || '' }); persist(); ok++; last = id;
+    } catch (e) { }
+  }
+  if (cur === v) renderPhotos(files.length === 1 ? last : null);
+  toast(ok ? (kind === 'vid' ? 'הסרטון נשמר' : ok > 1 ? `${ok} תמונות נשמרו` : 'התמונה נשמרה') : 'השמירה נכשלה');
+}
+// ---------- events ----------
+document.addEventListener('click', async e => {
+  const op = e.target.closest('[data-open]'); if (op) { openVisit(op.dataset.open); return; }
+  const cb = e.target.closest('[data-capt]'); if (cb) { pendingKind = cb.dataset.capt; $(pendingKind === 'vid' ? '#vcam' : '#cam').click(); return; }
+  const gb = e.target.closest('[data-gal]'); if (gb) { pendingKind = gb.dataset.gal; $(pendingKind === 'vid' ? '#vgal' : '#gal').click(); return; }
+  const c = e.target.closest('[data-cat]');
+  if (c) { cat = c.dataset.cat; document.querySelectorAll('#cats .chip').forEach(b => { const on = b.dataset.cat === cat; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); return; }
+  const ch = e.target.closest('.chips[data-k] .chip');
+  if (ch && cur) {
+    const box = ch.parentElement, k = box.dataset.k, nv = cur.f[k] === ch.dataset.v ? '' : ch.dataset.v;
+    cur.f[k] = nv; persistSoon();
+    box.querySelectorAll('.chip').forEach(b => { const on = b.dataset.v === nv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    return;
+  }
+  const pd = e.target.closest('[data-phdel]');
+  if (pd && cur) {
+    if (!confirm('למחוק את התמונה?')) return;
+    const id = pd.dataset.phdel; cur.photos = cur.photos.filter(p => p.id !== id); persist();
+    try { await photoDel(id); } catch (er) { } renderPhotos(); return;
+  }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act;
+  if (act === 'new') newVisit();
+  else if (act === 'back') { clearTimeout(saveT); persist(); renderList(); }
+  else if (act === 'exportone') exportPhotos([cur]);
+  else if (act === 'allphotos') exportPhotos(state.visits);
+  else if (act === 'xlsx') exportXlsx();
+  else if (act === 'backup') saveBackup();
+  else if (act === 'restore') $('#restoreInput').click();
+  else if (act === 'delete') {
+    if (!confirm('למחוק את הביקור ואת כל התמונות שלו?')) return;
+    for (const p of cur.photos) { try { await photoDel(p.id); } catch (er) { } }
+    state.visits = state.visits.filter(v => v.id !== cur.id); persist(); toast('הביקור נמחק'); renderList();
+  }
+  else if (act === 'clearall') {
+    if (!state.visits.length) return;
+    if (!confirm('למחוק את כל הביקורים והתמונות מהטלפון? כדאי לייצא קודם.')) return;
+    try { await photoClear(); } catch (er) { }
+    state.visits = []; persist(); renderList(); toast('הכול נמחק');
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target; if (!cur || !t.dataset) return;
+  if (t.dataset.capid) { const p = cur.photos.find(x => x.id === t.dataset.capid); if (p) { p.caption = t.value; persistSoon(); } return; }
+  if (!t.dataset.k) return;
+  cur.f[t.dataset.k] = t.value; persistSoon();
+  if (t.dataset.k === 'address') $('#title').textContent = vTitle(cur);
+});
+document.addEventListener('change', e => { const t = e.target; if (cur && t.tagName === 'SELECT' && t.dataset.k) { cur.f[t.dataset.k] = t.value; persistSoon(); } });
+for (const sel of ['#cam', '#gal', '#vcam', '#vgal']) $(sel).addEventListener('change', e => { const f = Array.from(e.target.files || []); e.target.value = ''; addMedia(f, sel.startsWith('#v') ? 'vid' : pendingKind); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(saveT); persist(); } });
+window.addEventListener('pagehide', () => { clearTimeout(saveT); persist(); });
+
+// ---------- export ----------
+function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
+const clean = s => String(s || '').replace(/[\\/:*?"<>|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
+async function exportPhotos(list) {
+  const files = [];
+  for (const v of list) {
+    const folder = folderName(v, state.visits.indexOf(v)); let txt = `${vTitle(v)}\n${heDate(v.f.date)} ${v.f.time || ''}\n`;
+    for (const kind of Object.keys(KINDS)) {
+      const items = v.photos.filter(p => p.kind === kind); let n = 0, wrote = false;
+      for (const p of items) {
+        const o = await photoGet(p.id).catch(() => null); if (!o) continue;
+        n++; const fname = `${n}${p.caption ? ' - ' + clean(p.caption) : ''}.${extOf(p, o.blob)}`;
+        files.push({ name: `${folder}/${KINDS[kind]}/${fname}`, data: new Uint8Array(await o.blob.arrayBuffer()) });
+        if (!wrote) { txt += `\n${KINDS[kind]}:\n`; wrote = true; }
+        txt += `${n}. ${p.caption || '(ללא תיאור)'}\n`;
+      }
+    }
+    if (files.length) files.push({ name: `${folder}/תיאורי תמונות.txt`, data: enc.encode('\uFEFF' + txt) });
+  }
+  if (!files.some(f => !f.name.endsWith('.txt'))) { toast('אין תמונות לייצוא'); return; }
+  const name = list.length === 1 ? folderName(list[0], state.visits.indexOf(list[0])) : 'ביקורים ' + heDate(today());
+  toast('מכין את הקובץ…');
+  if (await download(zipParts(files), name + '.zip', 'application/zip')) toast('הקובץ נשמר');
+}
+async function exportXlsx() {
+  if (!state.visits.length) { toast('אין ביקורים לייצוא'); return; }
+  const cols = [
+    { h: '#', kind: 'num', g: (v, i) => i + 1 }, { h: 'תאריך', g: v => heDate(v.f.date) }, { h: 'שעה', g: v => v.f.time },
+    { h: 'כתובת', g: v => v.f.address }, { h: 'גוש', kind: 'num', g: v => v.f.gush }, { h: 'חלקה', kind: 'num', g: v => v.f.helka }, { h: 'תת חלקה', kind: 'num', g: v => v.f.sub },
+    { h: 'סוג נכס', g: v => v.f.type }, { h: 'מספר קומות במבנה', kind: 'num', g: v => v.f.floors }, { h: 'קומת הנכס', kind: 'num', g: v => v.f.floor },
+    { h: 'שטח בנוי (מ"ר)', kind: 'num', g: v => v.f.area }, { h: 'שטח מגרש (מ"ר)', kind: 'num', g: v => v.f.plot }, { h: 'גובה תקרה (מטר)', kind: 'num', g: v => v.f.height },
+    { h: 'שנת בנייה', kind: 'num', g: v => v.f.year }, { h: 'סוג בנייה', g: v => v.f.build }, { h: 'מצב המבנה', g: v => v.f.cond }, { h: 'מעלית', g: v => v.f.lift },
+    { h: 'רמפות טעינה', g: v => v.f.ramps }, { h: 'מקומות חניה', kind: 'num', g: v => v.f.parking }, { h: 'תפוסה', g: v => v.f.occ }, { h: 'שוכר או משתמש', g: v => v.f.tenant }, { h: 'שימוש בפועל', g: v => v.f.use },
+    { h: 'נוכח בביקור', g: v => v.f.present }, { h: 'טלפון', g: v => v.f.phone }, { h: 'גבול צפון', g: v => v.f.bN }, { h: 'גבול דרום', g: v => v.f.bS }, { h: 'גבול מזרח', g: v => v.f.bE }, { h: 'גבול מערב', g: v => v.f.bW }, { h: 'הערות', g: v => v.f.notes }, { h: 'מספר תמונות', kind: 'num', g: v => v.photos.filter(p => p.kind !== 'vid').length || '' }, { h: 'מספר סרטונים', kind: 'num', g: v => v.photos.filter(p => p.kind === 'vid').length || '' },
+  ];
+  const rows = state.visits.map((v, i) => cols.map(c => c.g(v, i)));
+  if (await download(buildXlsx(cols, rows, 'ביקורים'), `ביקורים ${heDate(today())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('קובץ האקסל נשמר');
+}
+
+// ---------- backup ----------
+async function saveBackup() {
+  if (!state.visits.length) { toast('אין ביקורים לגבות'); return; }
+  clearTimeout(saveT); persist();
+  toast('מכין גיבוי…');
+  const files = [{ name: 'data.json', data: enc.encode(JSON.stringify({ app: 'bikur', v: 1, saved: new Date().toISOString(), state })) }];
+  let missing = 0;
+  for (const v of state.visits) for (const p of v.photos) {
+    const o = await photoGet(p.id).catch(() => null);
+    if (o) files.push({ name: 'media/' + p.id, data: new Uint8Array(await o.blob.arrayBuffer()) }); else missing++;
+  }
+  const d = new Date(), stampT = `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}-${pad(d.getMinutes())}`;
+  if (await download(zipParts(files), `גיבוי ביקורים ${stampT}.zip`, 'application/zip')) toast(missing ? `הגיבוי נשמר, אבל ${missing} קבצים חסרים` : 'הגיבוי נשמר');
+}
+$('#restoreInput').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const z = await unzip(await file.arrayBuffer());
+    const data = JSON.parse(await zEntryText(z['data.json']));
+    if (!data || data.app !== 'bikur' || !data.state || !Array.isArray(data.state.visits)) throw new Error('bad');
+    if (state.visits.length && !confirm('לטעון את הגיבוי? הביקורים שכרגע באפליקציה יוחלפו בביקורים שבגיבוי.')) return;
+    toast('טוען גיבוי…');
+    try { await photoClear(); } catch (er) { }
+    for (const k in thumbs) { URL.revokeObjectURL(thumbs[k]); delete thumbs[k]; }
+    for (const v of data.state.visits) for (const p of v.photos || []) {
+      const ent = z['media/' + p.id]; if (!ent) continue;
+      const type = p.kind === 'vid' ? (p.type || 'video/mp4') : 'image/jpeg';
+      await photoPut({ id: p.id, unit: v.id, blob: new Blob([ent.raw.slice()], { type }) });
+    }
+    state = data.state; persist(); renderList(); toast(`נטענו ${state.visits.length} ביקורים`);
+  } catch (err) { alert('לא הצלחתי לטעון את הקובץ. יש לבחור קובץ "גיבוי ביקורים" שנשמר מהאפליקציה.'); }
+});
+
+load(); renderList();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body>
+</html>
