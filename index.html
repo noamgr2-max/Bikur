@@ -94,6 +94,12 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 .ov{position:fixed;inset:0;z-index:50;background:rgba(10,18,28,.55);display:flex;align-items:center;justify-content:center;padding:20px}
 .dlg{background:var(--surface);border-radius:14px;padding:20px;width:min(360px,100%);text-align:center}
 .dlg h3{margin:0 0 6px}.dlg p{margin:0 0 14px;color:var(--muted);word-break:break-word}
+.alist{grid-template-columns:1fr}
+.acard{display:flex;flex-direction:column;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:8px}
+.arow{display:flex;gap:8px;align-items:center}.arow audio{flex:1;min-width:0;height:44px}
+.acard textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:15px}
+.x{width:44px;height:44px;flex:none;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
+.btn.recording{background:var(--danger);border-color:var(--danger);color:#fff}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
 .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
@@ -397,9 +403,9 @@ function renderList() {
     return;
   }
   box.innerHTML = state.visits.slice().reverse().map(v => {
-    const g = [v.f.gush && 'גוש ' + v.f.gush, v.f.helka && 'חלקה ' + v.f.helka, v.f.sub && 'תת חלקה ' + v.f.sub].filter(Boolean).join(', ');
+    const g = v.f.present ? 'נוכח: ' + v.f.present : '';
     return `<button class="visit" data-open="${v.id}"><span class="t">${esc(vTitle(v))}</span>
-      <span class="m">${esc([heDate(v.f.date), v.f.time].filter(Boolean).join(', '))}${v.photos.length ? ` · ${v.photos.length} קבצים` : ''}</span>
+      <span class="m">${esc(heDate(v.f.date))}${v.photos.length ? ` · ${v.photos.length} קבצים` : ''}</span>
       ${g ? `<span class="m">${esc(g)}</span>` : ''}</button>`;
   }).join('');
 }
@@ -421,48 +427,37 @@ function renderVisit() {
   const f = cur.f;
   fv.innerHTML = `
   <p class="saved" id="savedNote">נשמר אוטומטית</p>
-  <div class="sec"><h3>הנכס</h3><div class="grid">
+  <div class="sec"><h3>פרטי הביקור</h3><div class="grid">
     ${inp('address', 'כתובת', { wide: true, ph: 'רחוב, מספר, עיר' })}
-  </div><div class="grid3" style="margin-top:12px">
-    ${inp('gush', 'גוש', { im: 'numeric' })}${inp('helka', 'חלקה', { im: 'numeric' })}${inp('sub', 'תת חלקה', { im: 'numeric' })}
-  </div><div class="grid" style="margin-top:12px">
-    ${chips('type', 'סוג נכס', TYPES)}
-    ${inp('floors', 'מספר קומות במבנה', { im: 'numeric' })}${inp('floor', 'קומת הנכס (אם לא כל המבנה)', { im: 'numeric' })}
-    ${inp('area', 'שטח בנוי (מ"ר)', { im: 'decimal' })}${inp('plot', 'שטח מגרש (מ"ר)', { im: 'decimal' })}
-    ${inp('height', 'גובה תקרה (מטר)', { im: 'decimal' })}${inp('year', 'שנת בנייה', { im: 'numeric' })}
-    ${chips('build', 'סוג בנייה', BUILD)}
-    ${chips('cond', 'מצב המבנה', COND, condTone)}
-    ${chips('lift', 'מעלית', LIFT)}
-    ${chips('ramps', 'רמפות או דלתות טעינה', YN)}
-    ${inp('parking', 'מקומות חניה', { im: 'numeric' })}
+    ${inp('date', 'תאריך', { type: 'date' })}${inp('present', 'נוכח בביקור')}
   </div></div>
-  <div class="sec"><h3>שימוש ותפוסה</h3><div class="grid">
-    ${chips('occ', 'תפוסה', OCC)}
-    ${inp('tenant', 'שוכר או משתמש', { wide: true })}
-    ${inp('use', 'שימוש בפועל', { wide: true, ph: 'לדוגמה: ייצור מזון, משרדי הייטק' })}
+  <div class="sec"><h3>המבנה</h3><div class="grid">
+    ${inp('hGross', 'גובה ברוטו (מטר)', { im: 'decimal' })}${inp('hNet', 'גובה נטו (מטר)', { im: 'decimal' })}
+    <label class="fld wide"><span>תיאור המבנה</span><textarea data-k="descBuilding">${esc(f.descBuilding || '')}</textarea></label>
   </div></div>
-  <div class="sec"><h3>הביקור</h3><div class="grid">
-    ${inp('date', 'תאריך', { type: 'date' })}${inp('time', 'שעה', { type: 'time' })}
-    ${inp('present', 'נוכח בביקור')}${inp('phone', 'טלפון', { type: 'tel', im: 'tel' })}
-  </div></div>
+  <div class="sec"><h3>הסביבה</h3>
+    <label class="fld"><span>תיאור הסביבה</span><textarea data-k="descArea">${esc(f.descArea || '')}</textarea></label>
+  </div>
   <div class="sec"><h3>גבולות הנכס</h3><div class="grid">
     ${inp('bN', 'מצפון')}${inp('bS', 'מדרום')}${inp('bE', 'ממזרח')}${inp('bW', 'ממערב')}
   </div></div>
-  ${mediaSec('ext', 'תמונה חיצונית של הנכס', 'צילום')}
+  ${mediaSec('ext', 'תמונות חיצוניות', 'צילום')}
   ${mediaSec('int', 'תמונות הנכס', 'צילום')}
-  ${mediaSec('vid', 'סרטון של הסביבה', 'צילום סרטון')}
-  <div class="sec"><h3>הערות</h3>
-    <label class="fld"><textarea data-k="notes" aria-label="הערות" placeholder="תיאור המבנה, מערכות, ליקויים, מה נאמר בביקור…">${esc(f.notes || '')}</textarea></label>
+  ${mediaSec('env', 'תמונות הסביבה', 'צילום')}
+  ${mediaSec('vid', 'סרטונים', 'צילום סרטון')}
+  <div class="sec"><h3>הערות על הנכס</h3>
+    <label class="fld"><textarea data-k="notes" aria-label="הערות על הנכס">${esc(f.notes || '')}</textarea></label>
   </div>
+  <div class="sec"><h3>הקלטות קוליות</h3><div class="media alist" data-media="aud"></div><button class="btn pri big" id="recBtn" data-act="rec">התחלת הקלטה</button></div>
   <div class="btnrow" style="justify-content:center;margin-top:16px">
-    <button class="btn" data-act="exportone">ייצוא התמונות של הביקור</button>
+    <button class="btn" data-act="exportone">ייצוא הקבצים של הביקור</button>
     <button class="btn danger" data-act="delete">מחיקת הביקור</button>
   </div>`;
   renderPhotos();
   window.scrollTo(0, 0);
 }
 const thumbs = {};
-const KINDS = { ext: 'תמונות חוץ', int: 'תמונות הנכס', vid: 'סרטונים' };
+const KINDS = { ext: 'תמונות חיצוניות', int: 'תמונות הנכס', env: 'תמונות הסביבה', vid: 'סרטונים', aud: 'הקלטות' };
 function mediaSec(kind, title, btn) {
   return `<div class="sec"><h3>${title}</h3><div class="media" data-media="${kind}"></div>
     <div class="btnrow"><button class="btn pri" style="flex:2" data-capt="${kind}">${btn}</button><button class="btn" style="flex:1" data-gal="${kind}">מהגלריה</button></div></div>`;
@@ -475,6 +470,7 @@ async function renderPhotos(focusId) {
     const list = v.photos.filter(p => p.kind === kind);
     const urls = await Promise.all(list.map(p => thumbUrl(p.id).catch(() => '')));
     if (cur !== v) return;
+    if (kind === 'aud') { box.innerHTML = list.map((p, i) => `<div class="acard"><div class="arow">${urls[i] ? `<audio src="${urls[i]}" controls preload="metadata"></audio>` : '<span>ההקלטה לא נמצאה</span>'}<button type="button" class="x" data-phdel="${p.id}" aria-label="מחיקת ההקלטה">×</button></div><textarea data-capid="${p.id}" rows="1" placeholder="על מה ההקלטה">${esc(p.caption || '')}</textarea></div>`).join(''); continue; }
     box.innerHTML = list.map((p, i) => `<div class="mcard"><div class="mthumb">${!urls[i] ? '' : kind === 'vid' ? `<video src="${urls[i]}" preload="metadata" playsinline controls></video>` : `<img src="${urls[i]}" alt="">`}<button type="button" data-phdel="${p.id}" aria-label="מחיקה">×</button></div>
       <textarea data-capid="${p.id}" rows="2" placeholder="${kind === 'vid' ? 'תיאור הסרטון' : 'מה רואים בתמונה'}">${esc(p.caption || '')}</textarea></div>`).join('');
   }
@@ -486,6 +482,34 @@ function newVisit() {
   state.visits.push(v); persist(); cur = v; renderVisit(); $('[data-k="address"]').focus();
 }
 let pendingKind = 'int';
+let rec = null, recStart = 0, recTimer = null;
+function updRecBtn() {
+  const b = $('#recBtn'); if (!b) return;
+  if (rec) { const t = Math.floor((Date.now() - recStart) / 1000); b.textContent = `עצירה ושמירה  ${Math.floor(t / 60)}:${pad(t % 60)}`; b.classList.add('recording'); }
+  else { b.textContent = 'התחלת הקלטה'; b.classList.remove('recording'); }
+}
+async function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  if (!cur) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('המכשיר לא מאפשר הקלטה כאן.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { alert('אין גישה למיקרופון. צריך לאשר גישה למיקרופון כשהטלפון שואל, או בהגדרות.'); return; }
+  const v = cur, chunks = [];
+  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const r = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); clearInterval(recTimer); rec = null; updRecBtn();
+    const type = (r.mimeType || mime || 'audio/mp4').split(';')[0];
+    const blob = new Blob(chunks, { type });
+    if (!blob.size) { toast('ההקלטה ריקה'); return; }
+    const id = uid();
+    try { await photoPut({ id, unit: v.id, blob }); v.photos.push({ id, kind: 'aud', caption: '', type }); persist(); if (cur === v) renderPhotos(id); toast('ההקלטה נשמרה'); }
+    catch (e) { toast('שמירת ההקלטה נכשלה'); }
+  };
+  rec = r; r.start(1000); recStart = Date.now(); updRecBtn(); recTimer = setInterval(updRecBtn, 500);
+}
 async function addMedia(files, kind) {
   if (!files.length || !cur) return;
   const v = cur; toast(kind === 'vid' ? 'שומר את הסרטון…' : 'שומר…');
@@ -524,10 +548,11 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'new') newVisit();
-  else if (act === 'back') { clearTimeout(saveT); persist(); renderList(); }
+  else if (act === 'back') { if (rec) rec.stop(); clearTimeout(saveT); persist(); renderList(); }
   else if (act === 'exportone') exportPhotos([cur]);
   else if (act === 'allphotos') exportPhotos(state.visits);
   else if (act === 'xlsx') exportXlsx();
+  else if (act === 'rec') toggleRec();
   else if (act === 'backup') saveBackup();
   else if (act === 'restore') $('#restoreInput').click();
   else if (act === 'delete') {
@@ -555,12 +580,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { cle
 window.addEventListener('pagehide', () => { clearTimeout(saveT); persist(); });
 
 // ---------- export ----------
-function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
+function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind === 'aud') return /webm/.test(t) ? 'webm' : 'm4a'; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
 const clean = s => String(s || '').replace(/[\\/:*?"<>|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
 async function exportPhotos(list) {
   const files = [];
   for (const v of list) {
-    const folder = folderName(v, state.visits.indexOf(v)); let txt = `${vTitle(v)}\n${heDate(v.f.date)} ${v.f.time || ''}\n`;
+    const folder = folderName(v, state.visits.indexOf(v)); let txt = `${vTitle(v)}\n${heDate(v.f.date)}\n`;
     for (const kind of Object.keys(KINDS)) {
       const items = v.photos.filter(p => p.kind === kind); let n = 0, wrote = false;
       for (const p of items) {
@@ -573,7 +598,7 @@ async function exportPhotos(list) {
     }
     if (files.length) files.push({ name: `${folder}/תיאורי תמונות.txt`, data: enc.encode('\uFEFF' + txt) });
   }
-  if (!files.some(f => !f.name.endsWith('.txt'))) { toast('אין תמונות לייצוא'); return; }
+  if (!files.some(f => !f.name.endsWith('.txt'))) { toast('אין קבצים לייצוא'); return; }
   const name = list.length === 1 ? folderName(list[0], state.visits.indexOf(list[0])) : 'ביקורים ' + heDate(today());
   toast('מכין את הקובץ…');
   if (await download(zipParts(files), name + '.zip', 'application/zip')) toast('הקובץ נשמר');
@@ -581,14 +606,16 @@ async function exportPhotos(list) {
 async function exportXlsx() {
   if (!state.visits.length) { toast('אין ביקורים לייצוא'); return; }
   const cols = [
-    { h: '#', kind: 'num', g: (v, i) => i + 1 }, { h: 'תאריך', g: v => heDate(v.f.date) }, { h: 'שעה', g: v => v.f.time },
-    { h: 'כתובת', g: v => v.f.address }, { h: 'גוש', kind: 'num', g: v => v.f.gush }, { h: 'חלקה', kind: 'num', g: v => v.f.helka }, { h: 'תת חלקה', kind: 'num', g: v => v.f.sub },
-    { h: 'סוג נכס', g: v => v.f.type }, { h: 'מספר קומות במבנה', kind: 'num', g: v => v.f.floors }, { h: 'קומת הנכס', kind: 'num', g: v => v.f.floor },
-    { h: 'שטח בנוי (מ"ר)', kind: 'num', g: v => v.f.area }, { h: 'שטח מגרש (מ"ר)', kind: 'num', g: v => v.f.plot }, { h: 'גובה תקרה (מטר)', kind: 'num', g: v => v.f.height },
-    { h: 'שנת בנייה', kind: 'num', g: v => v.f.year }, { h: 'סוג בנייה', g: v => v.f.build }, { h: 'מצב המבנה', g: v => v.f.cond }, { h: 'מעלית', g: v => v.f.lift },
-    { h: 'רמפות טעינה', g: v => v.f.ramps }, { h: 'מקומות חניה', kind: 'num', g: v => v.f.parking }, { h: 'תפוסה', g: v => v.f.occ }, { h: 'שוכר או משתמש', g: v => v.f.tenant }, { h: 'שימוש בפועל', g: v => v.f.use },
-    { h: 'נוכח בביקור', g: v => v.f.present }, { h: 'טלפון', g: v => v.f.phone }, { h: 'גבול צפון', g: v => v.f.bN }, { h: 'גבול דרום', g: v => v.f.bS }, { h: 'גבול מזרח', g: v => v.f.bE }, { h: 'גבול מערב', g: v => v.f.bW }, { h: 'הערות', g: v => v.f.notes }, { h: 'מספר תמונות', kind: 'num', g: v => v.photos.filter(p => p.kind !== 'vid').length || '' }, { h: 'מספר סרטונים', kind: 'num', g: v => v.photos.filter(p => p.kind === 'vid').length || '' },
+    { h: '#', kind: 'num', g: (v, i) => i + 1 }, { h: 'תאריך', g: v => heDate(v.f.date) }, { h: 'כתובת', g: v => v.f.address },
+    { h: 'נוכח בביקור', g: v => v.f.present }, { h: 'גובה ברוטו (מטר)', kind: 'num', g: v => v.f.hGross }, { h: 'גובה נטו (מטר)', kind: 'num', g: v => v.f.hNet },
+    { h: 'תיאור המבנה', g: v => v.f.descBuilding }, { h: 'תיאור הסביבה', g: v => v.f.descArea },
+    { h: 'גבול צפון', g: v => v.f.bN }, { h: 'גבול דרום', g: v => v.f.bS }, { h: 'גבול מזרח', g: v => v.f.bE }, { h: 'גבול מערב', g: v => v.f.bW },
+    { h: 'הערות על הנכס', g: v => v.f.notes },
+    { h: 'מספר תמונות', kind: 'num', g: v => v.photos.filter(p => p.kind === 'ext' || p.kind === 'int' || p.kind === 'env').length || '' },
+    { h: 'מספר סרטונים', kind: 'num', g: v => v.photos.filter(p => p.kind === 'vid').length || '' },
+    { h: 'מספר הקלטות', kind: 'num', g: v => v.photos.filter(p => p.kind === 'aud').length || '' },
   ];
+
   const rows = state.visits.map((v, i) => cols.map(c => c.g(v, i)));
   if (await download(buildXlsx(cols, rows, 'ביקורים'), `ביקורים ${heDate(today())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('קובץ האקסל נשמר');
 }
