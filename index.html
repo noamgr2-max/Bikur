@@ -100,6 +100,12 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 .acard textarea{width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:15px}
 .x{width:44px;height:44px;flex:none;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
 .btn.recording{background:var(--danger);border-color:var(--danger);color:#fff}
+.sech{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sech h3{margin:0}
+.dial{width:220px;height:220px;margin:6px auto 10px;position:relative}
+.dial svg{width:100%;height:100%;transition:transform .15s linear}
+.dial::after{content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%);border:10px solid transparent;border-top:16px solid var(--warn)}
+.hd{font-size:28px;font-weight:800}.hd small{display:block;font-size:16px;font-weight:500;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.dial svg{transition:none}}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
 .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
@@ -134,6 +140,16 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 <input type="file" id="restoreInput" accept=".zip,application/zip" class="hidden">
 <input type="file" id="vgal" accept="video/*" class="hidden">
 <div class="ov hidden" id="saveOv"><div class="dlg"><h3 id="saveTitle">הקובץ מוכן</h3><p id="saveName"></p><div class="btnrow" style="justify-content:center"><button class="btn pri" id="saveGo">שמירה</button><button class="btn" id="saveCancel">ביטול</button></div></div></div>
+<div class="ov hidden" id="compass"><div class="dlg">
+  <h3>מצפן</h3><p>מחזיקים את הטלפון שטוח, והחלק העליון שלו מכוון לכיוון שרוצים לבדוק.</p>
+  <div class="dial"><svg viewBox="0 0 200 200" id="dialSvg" aria-hidden="true">
+    <circle cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/>
+    <g font-size="20" font-weight="800" text-anchor="middle" fill="currentColor"><text x="100" y="30">צ</text><text x="176" y="107">מז</text><text x="100" y="185">ד</text><text x="24" y="107">מע</text></g>
+    <polygon points="100,42 110,100 100,94 90,100" fill="#C0392B"/><polygon points="100,158 110,100 100,106 90,100" fill="currentColor" fill-opacity=".35"/>
+  </svg></div>
+  <div class="hd"><span id="hdName">מחפש חיישן…</span><small id="hdDeg"></small></div>
+  <div class="btnrow" style="justify-content:center;margin-top:14px"><button class="btn pri" id="closeCompass">סגירה</button></div>
+</div></div>
 <div class="toast hidden" id="toast" role="status"></div>
 <script>
 
@@ -438,7 +454,7 @@ function renderVisit() {
   <div class="sec"><h3>הסביבה</h3>
     <label class="fld"><span>תיאור הסביבה</span><textarea data-k="descArea">${esc(f.descArea || '')}</textarea></label>
   </div>
-  <div class="sec"><h3>גבולות הנכס</h3><div class="grid">
+  <div class="sec"><div class="sech"><h3>גבולות הנכס</h3><button type="button" class="btn" data-act="compass">🧭 מצפן</button></div><div class="grid">
     ${inp('bN', 'מצפון')}${inp('bS', 'מדרום')}${inp('bE', 'ממזרח')}${inp('bW', 'ממערב')}
   </div></div>
   ${mediaSec('ext', 'תמונות חיצוניות', 'צילום')}
@@ -553,6 +569,7 @@ document.addEventListener('click', async e => {
   else if (act === 'allphotos') exportPhotos(state.visits);
   else if (act === 'xlsx') exportXlsx();
   else if (act === 'rec') toggleRec();
+  else if (act === 'compass') openCompass();
   else if (act === 'backup') saveBackup();
   else if (act === 'restore') $('#restoreInput').click();
   else if (act === 'delete') {
@@ -619,6 +636,32 @@ async function exportXlsx() {
   const rows = state.visits.map((v, i) => cols.map(c => c.g(v, i)));
   if (await download(buildXlsx(cols, rows, 'ביקורים'), `ביקורים ${heDate(today())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('קובץ האקסל נשמר');
 }
+
+// ---------- compass ----------
+let heading = null, compassTimer = null;
+const DIRS = ['צפון', 'צפון-מזרח', 'מזרח', 'דרום-מזרח', 'דרום', 'דרום-מערב', 'מערב', 'צפון-מערב'];
+const dirName = h => DIRS[Math.round(h / 45) % 8];
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+  else if ((e.absolute || e.type === 'deviceorientationabsolute') && e.alpha != null) h = 360 - e.alpha + ((screen.orientation && screen.orientation.angle) || 0);
+  if (h == null || isNaN(h)) return;
+  heading = ((h % 360) + 360) % 360;
+  $('#dialSvg').style.transform = `rotate(${-heading}deg)`;
+  $('#hdName').textContent = dirName(heading); $('#hdDeg').textContent = Math.round(heading) + '°';
+}
+function openCompass() {
+  heading = null; $('#compass').classList.remove('hidden'); $('#hdName').textContent = 'מחפש חיישן…'; $('#hdDeg').textContent = '';
+  const start = () => { window.addEventListener('deviceorientationabsolute', onOrient); window.addEventListener('deviceorientation', onOrient); };
+  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') start(); else { $('#hdName').textContent = 'אין הרשאה למצפן'; $('#hdDeg').textContent = 'אפשר לאשר בפתיחה הבאה'; } }).catch(() => start());
+  } else start();
+  clearTimeout(compassTimer);
+  compassTimer = setTimeout(() => { if (heading == null && !$('#compass').classList.contains('hidden') && $('#hdName').textContent === 'מחפש חיישן…') { $('#hdName').textContent = 'לא נמצא מצפן'; $('#hdDeg').textContent = 'במכשיר הזה אין חיישן מתאים'; } }, 3000);
+}
+function closeCompass() { $('#compass').classList.add('hidden'); window.removeEventListener('deviceorientationabsolute', onOrient); window.removeEventListener('deviceorientation', onOrient); clearTimeout(compassTimer); }
+$('#closeCompass').onclick = closeCompass;
+$('#compass').addEventListener('click', e => { if (e.target.id === 'compass') closeCompass(); });
 
 // ---------- backup ----------
 async function saveBackup() {
