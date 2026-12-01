@@ -133,6 +133,17 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 .trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
 .trow .n{flex:1 1 160px;min-width:0}.trow .n small{display:block;color:var(--muted);font-size:13px}
 .trow .btn{min-height:42px;padding:8px 12px;font-size:15px}
+.hint{color:var(--muted);font-size:14px;margin:-6px 0 10px}
+.dlist{grid-template-columns:1fr}
+.drow{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.drow .dname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.drow .btn{min-height:42px;padding:6px 14px}
+.docv{position:fixed;inset:0;z-index:70;background:#525659;display:flex;flex-direction:column}
+.dhead{display:flex;gap:10px;align-items:center;background:var(--accent);color:var(--accent-text);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px}
+.dhead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.dbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 8px calc(20px + env(safe-area-inset-bottom,0px))}
+.dbody canvas,.dbody img{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.dbody .msg{color:#fff;text-align:center;padding:30px 10px}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
 .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
@@ -169,9 +180,11 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="gal" accept="image/*" multiple class="hidden">
 <input type="file" id="vcam" accept="video/*" capture="environment" class="hidden">
+<input type="file" id="docInput" accept="application/pdf,.pdf,image/*" multiple class="hidden">
 <input type="file" id="restoreInput" accept=".zip,application/zip" class="hidden">
 <input type="file" id="vgal" accept="video/*" class="hidden">
 <div class="ov hidden" id="saveOv"><div class="dlg"><h3 id="saveTitle">הקובץ מוכן</h3><p id="saveName"></p><div class="btnrow" style="justify-content:center"><button class="btn pri" id="saveGo">שמירה</button><button class="btn" id="saveCancel">ביטול</button></div></div></div>
+<div class="docv hidden" id="docView"><div class="dhead"><button class="tbtn" id="docClose">‹ סגירה</button><span id="docTitle"></span><button class="tbtn" id="docShare">שיתוף</button></div><div class="dbody" id="docBody"></div></div>
 <div class="ov hidden" id="compass"><div class="dlg">
   <h3>מצפן</h3><p>מחזיקים את הטלפון שטוח, והחלק העליון שלו מכוון לכיוון שרוצים לבדוק.</p>
   <div class="dial"><svg viewBox="0 0 200 200" id="dialSvg" aria-hidden="true">
@@ -496,6 +509,7 @@ function renderVisit() {
     ${inp('address', 'כתובת', { wide: true, ph: 'רחוב, מספר, עיר' })}
     ${inp('date', 'תאריך', { type: 'date' })}${inp('present', 'נוכח בביקור')}
   </div></div>
+  <div class="sec"><h3>מסמכים</h3><p class="hint">תשריט, חוות דעת קודמת או כל קובץ PDF אחר שכדאי שיהיה בהישג יד בביקור.</p><div class="media dlist" data-media="doc"></div><button class="btn" data-act="adddoc">הוספת קובץ PDF או תמונה</button></div>
   <div class="sec"><h3>המבנה</h3><div class="grid">
     ${inp('hGross', 'גובה ברוטו (מטר)', { im: 'decimal' })}${inp('hNet', 'גובה נטו (מטר)', { im: 'decimal' })}
     <label class="fld wide"><span>תיאור המבנה</span><textarea data-k="descBuilding">${esc(f.descBuilding || '')}</textarea></label>
@@ -526,7 +540,7 @@ function renderVisit() {
   window.scrollTo(0, 0);
 }
 const thumbs = {};
-const KINDS = { ext: 'תמונות חיצוניות', int: 'תמונות הנכס', env: 'תמונות הסביבה', vid: 'סרטונים', aud: 'הקלטות' };
+const KINDS = { ext: 'תמונות חיצוניות', int: 'תמונות הנכס', env: 'תמונות הסביבה', vid: 'סרטונים', aud: 'הקלטות', doc: 'מסמכים' };
 function mediaSec(kind, title, btn) {
   return `<div class="sec"><h3>${title}</h3><div class="media" data-media="${kind}"></div>
     <div class="btnrow"><button class="btn pri" style="flex:2" data-capt="${kind}">${btn}</button><button class="btn" style="flex:1" data-gal="${kind}">מהגלריה</button></div></div>`;
@@ -539,6 +553,7 @@ async function renderPhotos(focusId) {
     const list = v.photos.filter(p => p.kind === kind);
     const urls = await Promise.all(list.map(p => thumbUrl(p.id).catch(() => '')));
     if (cur !== v) return;
+    if (kind === 'doc') { box.innerHTML = list.map(p => `<div class="drow"><span class="dname">${p.ext === 'pdf' ? '📄' : '🖼️'} ${esc(p.caption || 'מסמך')}</span><button type="button" class="btn pri" data-docopen="${p.id}">פתיחה</button><button type="button" class="x" data-phdel="${p.id}" aria-label="הסרת המסמך">×</button></div>`).join(''); continue; }
     if (kind === 'aud') { box.innerHTML = list.map((p, i) => `<div class="acard"><div class="arow">${urls[i] ? `<audio src="${urls[i]}" controls preload="metadata"></audio>` : '<span>ההקלטה לא נמצאה</span>'}<button type="button" class="x" data-phdel="${p.id}" aria-label="מחיקת ההקלטה">×</button></div><textarea data-capid="${p.id}" rows="1" placeholder="על מה ההקלטה">${esc(p.caption || '')}</textarea></div>`).join(''); continue; }
     box.innerHTML = list.map((p, i) => `<div class="mcard"><div class="mthumb">${!urls[i] ? '' : kind === 'vid' ? `<video src="${urls[i]}" preload="metadata" playsinline controls></video>` : `<img src="${urls[i]}" alt="">`}<button type="button" data-phdel="${p.id}" aria-label="מחיקה">×</button></div>
       <textarea data-capid="${p.id}" rows="2" placeholder="${kind === 'vid' ? 'תיאור הסרטון' : 'מה רואים בתמונה'}">${esc(p.caption || '')}</textarea></div>`).join('');
@@ -597,6 +612,7 @@ async function addMedia(files, kind) {
 // ---------- events ----------
 document.addEventListener('click', async e => {
   const op = e.target.closest('[data-open]'); if (op) { openVisit(op.dataset.open); return; }
+  const dop = e.target.closest('[data-docopen]'); if (dop) { openDoc(dop.dataset.docopen); return; }
   const rs = e.target.closest('[data-restore]'); if (rs) { const v = state.visits.find(x => x.id === rs.dataset.restore); if (v) { delete v.deleted; persist(); renderList(); toast('הביקור שוחזר'); } return; }
   const pg = e.target.closest('[data-purge]');
   if (pg) {
@@ -618,7 +634,7 @@ document.addEventListener('click', async e => {
   }
   const pd = e.target.closest('[data-phdel]');
   if (pd && cur) {
-    if (!confirm('למחוק את התמונה?')) return;
+    if (!confirm('למחוק את הקובץ הזה?')) return;
     const id = pd.dataset.phdel; cur.photos = cur.photos.filter(p => p.id !== id); persist();
     try { await photoDel(id); } catch (er) { } renderPhotos(); return;
   }
@@ -630,6 +646,7 @@ document.addEventListener('click', async e => {
   else if (act === 'allphotos') exportPhotos(live());
   else if (act === 'xlsx') exportXlsx();
   else if (act === 'rec') toggleRec();
+  else if (act === 'adddoc') $('#docInput').click();
   else if (act === 'summary') openSummary();
   else if (act === 'savepdf') savePdf();
   else if (act === 'print') { try { window.print(); } catch (er) { alert('ההדפסה לא נתמכת כאן. אפשר לצלם מסך או לייצא את הקבצים.'); } }
@@ -662,7 +679,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { cle
 window.addEventListener('pagehide', () => { clearTimeout(saveT); persist(); });
 
 // ---------- export ----------
-function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind === 'aud') return /webm/.test(t) ? 'webm' : 'm4a'; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
+function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind === 'doc') return p.ext || 'pdf'; if (p.kind === 'aud') return /webm/.test(t) ? 'webm' : 'm4a'; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
 const clean = s => String(s || '').replace(/[\\/:*?"<>|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
 async function exportPhotos(list) {
   toast('מכין את הקבצים ואת דוח ה-PDF…');
@@ -702,6 +719,65 @@ async function exportXlsx() {
   const rows = L.map((v, i) => cols.map(c => c.g(v, i)));
   if (await download(buildXlsx(cols, rows, 'ביקורים'), `ביקורים ${heDate(today())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('קובץ האקסל נשמר');
 }
+
+// ---------- documents ----------
+$('#docInput').addEventListener('change', async e => {
+  const files = Array.from(e.target.files || []); e.target.value = '';
+  if (!files.length || !cur) return; const v = cur; let ok = 0; toast('שומר…');
+  for (const file of files) {
+    try {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      const ext = isPdf ? 'pdf' : ((file.name.match(/\.(\w+)$/) || [])[1] || 'jpg').toLowerCase();
+      const id = uid(); await photoPut({ id, unit: v.id, blob: file });
+      v.photos.push({ id, kind: 'doc', caption: file.name.replace(/\.[^.]+$/, ''), ext, type: file.type || (isPdf ? 'application/pdf' : '') }); persist(); ok++;
+    } catch (er) { }
+  }
+  if (cur === v) renderPhotos();
+  toast(ok ? (ok > 1 ? `${ok} מסמכים נוספו` : 'המסמך נוסף') : 'השמירה נכשלה');
+});
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfjsReady = null;
+function loadPdfJs() {
+  if (pdfjsReady) return pdfjsReady;
+  pdfjsReady = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js'; sc.crossOrigin = 'anonymous';
+    sc.onload = async () => {
+      try { const t = await (await fetch(PDFJS + 'pdf.worker.min.js')).text(); window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type: 'text/javascript' })); res(window.pdfjsLib); }
+      catch (e) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); }
+    };
+    sc.onerror = () => { pdfjsReady = null; rej(new Error('pdfjs')); };
+    document.head.appendChild(sc);
+  });
+  return pdfjsReady;
+}
+let docOpenId = null, docToken = 0;
+async function openDoc(id) {
+  const v = cur; if (!v) return; const p = v.photos.find(x => x.id === id); if (!p) return;
+  const o = await photoGet(id).catch(() => null); if (!o) { toast('הקובץ לא נמצא'); return; }
+  docOpenId = id; const token = ++docToken;
+  $('#docTitle').textContent = p.caption || 'מסמך'; const body = $('#docBody'); body.innerHTML = '<p class="msg">טוען…</p>';
+  $('#docView').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  if (p.ext !== 'pdf') { body.innerHTML = `<img src="${await thumbUrl(id)}" alt="">`; return; }
+  let lib;
+  try { lib = await loadPdfJs(); } catch (e) { body.innerHTML = '<p class="msg">כדי להציג PDF בפעם הראשונה צריך חיבור לאינטרנט. אפשר ללחוץ "שיתוף" ולפתוח את הקובץ באפליקציה אחרת.</p>'; return; }
+  try {
+    const doc = await lib.getDocument({ data: new Uint8Array(await o.blob.arrayBuffer()) }).promise;
+    if (token !== docToken) return; body.innerHTML = '';
+    const cw = body.clientWidth - 16, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (token !== docToken) return;
+      const page = await doc.getPage(i), base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(4, (cw * dpr * 1.5) / base.width) });
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); body.appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) { body.innerHTML = '<p class="msg">לא הצלחתי להציג את הקובץ. אפשר ללחוץ "שיתוף" ולפתוח אותו באפליקציה אחרת.</p>'; }
+}
+$('#docClose').onclick = () => { docToken++; docOpenId = null; $('#docView').classList.add('hidden'); $('#docBody').innerHTML = ''; document.body.style.overflow = ''; };
+$('#docShare').onclick = async () => {
+  if (!cur || !docOpenId) return; const p = cur.photos.find(x => x.id === docOpenId); const o = await photoGet(docOpenId).catch(() => null); if (!p || !o) return;
+  await download([new Uint8Array(await o.blob.arrayBuffer())], `${clean(p.caption) || 'מסמך'}.${p.ext || 'pdf'}`, p.type || 'application/pdf');
+};
 
 // ---------- compass ----------
 let heading = null, compassTimer = null;
