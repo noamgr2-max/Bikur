@@ -106,6 +106,24 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 .dial::after{content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%);border:10px solid transparent;border-top:16px solid var(--warn)}
 .hd{font-size:28px;font-weight:800}.hd small{display:block;font-size:16px;font-weight:500;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.dial svg{transition:none}}
+.sum{background:#fff;color:#111;border-radius:12px;padding:22px;font-family:Arial,"David",sans-serif}
+.sum h1{font-size:22px;margin:0 0 4px}.sum .sub{color:#555;margin:0 0 14px}
+.sum h2{font-size:17px;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #1F3864;color:#1F3864}
+.sum table{width:100%;border-collapse:collapse;font-size:15px}.sum td{border:1px solid #c9d3df;padding:6px 8px;vertical-align:top}
+.sum td.k{width:28%;background:#eef2f7;font-weight:700}
+.sum .txt{white-space:pre-wrap;font-size:15px;margin:0}
+.sum .pg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum figure{margin:0;break-inside:avoid}.sum figure img{width:100%;border-radius:6px;display:block}
+.sum figcaption{font-size:13px;color:#333;margin-top:3px}
+.sumbar{display:flex;gap:10px;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  body::before,.top,#listView,#formView,.sumbar,.toast,.ov{display:none!important}
+  main{padding:0;max-width:none}
+  #printView{display:block!important}
+  .sum{padding:0;border-radius:0}
+}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
 .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
@@ -133,6 +151,7 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
     </div>
   </section>
   <section id="formView" class="hidden"></section>
+  <section id="printView" class="hidden"></section>
 </main>
 <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="gal" accept="image/*" multiple class="hidden">
@@ -410,7 +429,7 @@ function folderName(v, i) { return ((v.f.address || 'ביקור ' + (i + 1)) + '
 // ---------- list ----------
 function renderList() {
   cur = null;
-  $('#listView').classList.remove('hidden'); $('#formView').classList.add('hidden');
+  $('#listView').classList.remove('hidden'); $('#formView').classList.add('hidden'); $('#printView').classList.add('hidden');
   $('#backBtn').classList.add('hidden'); $('#newBtn').classList.remove('hidden');
   $('#title').textContent = 'ביקורים בנכסים';
   const box = $('#visits');
@@ -466,6 +485,7 @@ function renderVisit() {
   </div>
   <div class="sec"><h3>הקלטות קוליות</h3><div class="media alist" data-media="aud"></div><button class="btn pri big" id="recBtn" data-act="rec">התחלת הקלטה</button></div>
   <div class="btnrow" style="justify-content:center;margin-top:16px">
+    <button class="btn pri" data-act="summary">דף סיכום PDF</button>
     <button class="btn" data-act="exportone">ייצוא הקבצים של הביקור</button>
     <button class="btn danger" data-act="delete">מחיקת הביקור</button>
   </div>`;
@@ -569,6 +589,9 @@ document.addEventListener('click', async e => {
   else if (act === 'allphotos') exportPhotos(state.visits);
   else if (act === 'xlsx') exportXlsx();
   else if (act === 'rec') toggleRec();
+  else if (act === 'summary') openSummary();
+  else if (act === 'print') { try { window.print(); } catch (er) { alert('ההדפסה לא נתמכת כאן. אפשר לצלם מסך או לייצא את הקבצים.'); } }
+  else if (act === 'closesum') { $('#printView').classList.add('hidden'); renderVisit(); }
   else if (act === 'compass') openCompass();
   else if (act === 'backup') saveBackup();
   else if (act === 'restore') $('#restoreInput').click();
@@ -663,6 +686,31 @@ function closeCompass() { $('#compass').classList.add('hidden'); window.removeEv
 $('#closeCompass').onclick = closeCompass;
 $('#compass').addEventListener('click', e => { if (e.target.id === 'compass') closeCompass(); });
 
+// ---------- summary page ----------
+async function openSummary() {
+  if (!cur) return; clearTimeout(saveT); persist();
+  const v = cur, f = v.f, nl = t => esc(t || '').replace(/\n/g, '<br>');
+  const row = (k, val) => val ? `<tr><td class="k">${k}</td><td>${nl(val)}</td></tr>` : '';
+  let h = `<div class="sumbar"><button class="btn pri" data-act="print">הדפסה / שמירה כ-PDF</button><button class="btn" data-act="closesum">חזרה לביקור</button></div><div class="sum">
+    <h1>דוח ביקור בנכס</h1><p class="sub">${esc(f.address || '')}${f.date ? ' · ' + heDate(f.date) : ''}</p>
+    <table>${row('כתובת', f.address)}${row('תאריך הביקור', heDate(f.date))}${row('נוכח בביקור', f.present)}${row('גובה ברוטו (מטר)', f.hGross)}${row('גובה נטו (מטר)', f.hNet)}</table>`;
+  if (f.descBuilding) h += `<h2>תיאור המבנה</h2><p class="txt">${nl(f.descBuilding)}</p>`;
+  if (f.descArea) h += `<h2>תיאור הסביבה</h2><p class="txt">${nl(f.descArea)}</p>`;
+  if (f.bN || f.bS || f.bE || f.bW) h += `<h2>גבולות הנכס</h2><table>${row('מצפון', f.bN)}${row('מדרום', f.bS)}${row('ממזרח', f.bE)}${row('ממערב', f.bW)}</table>`;
+  if (f.notes) h += `<h2>הערות על הנכס</h2><p class="txt">${nl(f.notes)}</p>`;
+  for (const kind of ['ext', 'int', 'env']) {
+    const items = v.photos.filter(p => p.kind === kind); if (!items.length) continue;
+    const urls = await Promise.all(items.map(p => thumbUrl(p.id).catch(() => '')));
+    h += `<h2>${KINDS[kind]}</h2><div class="pg">${items.map((p, i) => urls[i] ? `<figure><img src="${urls[i]}" alt=""><figcaption>${esc(p.caption || '')}</figcaption></figure>` : '').join('')}</div>`;
+  }
+  const others = v.photos.filter(p => p.kind === 'vid' || p.kind === 'aud');
+  if (others.length) h += `<h2>סרטונים והקלטות</h2><table>${others.map((p, i) => `<tr><td class="k">${p.kind === 'vid' ? 'סרטון' : 'הקלטה'} ${i + 1}</td><td>${esc(p.caption || '(ללא תיאור)')}</td></tr>`).join('')}</table>`;
+  h += `</div>`;
+  const pv = $('#printView'); pv.innerHTML = h;
+  await Promise.all(Array.from(pv.querySelectorAll('img')).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+  $('#formView').classList.add('hidden'); pv.classList.remove('hidden'); window.scrollTo(0, 0);
+}
+
 // ---------- backup ----------
 async function saveBackup() {
   if (!state.visits.length) { toast('אין ביקורים לגבות'); return; }
@@ -672,7 +720,7 @@ async function saveBackup() {
   let missing = 0;
   for (const v of state.visits) for (const p of v.photos) {
     const o = await photoGet(p.id).catch(() => null);
-    if (o) files.push({ name: 'media/' + p.id, data: new Uint8Array(await o.blob.arrayBuffer()) }); else missing++;
+    if (o) files.push({ name: 'media/' + p.id + '.' + extOf(p, o.blob), data: new Uint8Array(await o.blob.arrayBuffer()) }); else missing++;
   }
   const d = new Date(), stampT = `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}-${pad(d.getMinutes())}`;
   if (await download(zipParts(files), `גיבוי ביקורים ${stampT}.zip`, 'application/zip')) toast(missing ? `הגיבוי נשמר, אבל ${missing} קבצים חסרים` : 'הגיבוי נשמר');
@@ -688,7 +736,7 @@ $('#restoreInput').addEventListener('change', async e => {
     try { await photoClear(); } catch (er) { }
     for (const k in thumbs) { URL.revokeObjectURL(thumbs[k]); delete thumbs[k]; }
     for (const v of data.state.visits) for (const p of v.photos || []) {
-      const ent = z['media/' + p.id]; if (!ent) continue;
+      const key = Object.keys(z).find(k => k === 'media/' + p.id || k.startsWith('media/' + p.id + '.')); const ent = key && z[key]; if (!ent) continue;
       const type = p.kind === 'vid' ? (p.type || 'video/mp4') : 'image/jpeg';
       await photoPut({ id: p.id, unit: v.id, blob: new Blob([ent.raw.slice()], { type }) });
     }
