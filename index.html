@@ -146,7 +146,7 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
     <div class="foot">
       הכול נשמר רק בטלפון שלך.<br>
       <button class="linkbtn" data-act="xlsx">ייצוא סיכום כל הביקורים לאקסל</button>
-      <button class="linkbtn" data-act="allphotos">ייצוא כל התמונות</button><br>
+      <button class="linkbtn" data-act="allphotos">ייצוא כל הביקורים (PDF וקבצים)</button><br>
       <button class="linkbtn" data-act="clearall">מחיקת כל הביקורים</button>
     </div>
   </section>
@@ -485,8 +485,8 @@ function renderVisit() {
   </div>
   <div class="sec"><h3>הקלטות קוליות</h3><div class="media alist" data-media="aud"></div><button class="btn pri big" id="recBtn" data-act="rec">התחלת הקלטה</button></div>
   <div class="btnrow" style="justify-content:center;margin-top:16px">
-    <button class="btn pri" data-act="summary">דף סיכום PDF</button>
-    <button class="btn" data-act="exportone">ייצוא הקבצים של הביקור</button>
+    <button class="btn pri" data-act="exportone">ייצוא: PDF וכל הקבצים</button>
+    <button class="btn" data-act="summary">תצוגת דף הסיכום</button>
     <button class="btn danger" data-act="delete">מחיקת הביקור</button>
   </div>`;
   renderPhotos();
@@ -590,6 +590,7 @@ document.addEventListener('click', async e => {
   else if (act === 'xlsx') exportXlsx();
   else if (act === 'rec') toggleRec();
   else if (act === 'summary') openSummary();
+  else if (act === 'savepdf') savePdf();
   else if (act === 'print') { try { window.print(); } catch (er) { alert('ההדפסה לא נתמכת כאן. אפשר לצלם מסך או לייצא את הקבצים.'); } }
   else if (act === 'closesum') { $('#printView').classList.add('hidden'); renderVisit(); }
   else if (act === 'compass') openCompass();
@@ -623,6 +624,7 @@ window.addEventListener('pagehide', () => { clearTimeout(saveT); persist(); });
 function extOf(p, blob) { const t = (blob && blob.type) || p.type || ''; if (p.kind === 'aud') return /webm/.test(t) ? 'webm' : 'm4a'; if (p.kind !== 'vid') return 'jpg'; if (/quicktime/.test(t)) return 'mov'; if (/webm/.test(t)) return 'webm'; return 'mp4'; }
 const clean = s => String(s || '').replace(/[\\/:*?"<>|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
 async function exportPhotos(list) {
+  toast('מכין את הקבצים ואת דוח ה-PDF…');
   const files = [];
   for (const v of list) {
     const folder = folderName(v, state.visits.indexOf(v)); let txt = `${vTitle(v)}\n${heDate(v.f.date)}\n`;
@@ -636,11 +638,11 @@ async function exportPhotos(list) {
         txt += `${n}. ${p.caption || '(ללא תיאור)'}\n`;
       }
     }
-    if (files.length) files.push({ name: `${folder}/תיאורי תמונות.txt`, data: enc.encode('\uFEFF' + txt) });
+    try { files.push({ name: `${folder}/${pdfName(v)}`, data: concatParts(await visitPdf(v)) }); } catch (e) { }
+    if (v.photos.length) files.push({ name: `${folder}/תיאורי תמונות.txt`, data: enc.encode('\uFEFF' + txt) });
   }
-  if (!files.some(f => !f.name.endsWith('.txt'))) { toast('אין קבצים לייצוא'); return; }
+  if (!files.length) { toast('אין מה לייצא'); return; }
   const name = list.length === 1 ? folderName(list[0], state.visits.indexOf(list[0])) : 'ביקורים ' + heDate(today());
-  toast('מכין את הקובץ…');
   if (await download(zipParts(files), name + '.zip', 'application/zip')) toast('הקובץ נשמר');
 }
 async function exportXlsx() {
@@ -686,12 +688,99 @@ function closeCompass() { $('#compass').classList.add('hidden'); window.removeEv
 $('#closeCompass').onclick = closeCompass;
 $('#compass').addEventListener('click', e => { if (e.target.id === 'compass') closeCompass(); });
 
+// ---------- PDF ----------
+function buildPdf(jpgs, w, h) {
+  const parts = []; let len = 0; const offs = [];
+  const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
+  push(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52, 10, 37, 226, 227, 207, 211, 10]));
+  const n = jpgs.length, pw = 595.28, ph = 841.89;
+  const obj = (id, body) => { offs[id] = len; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Kids [${jpgs.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${n} >>`));
+  jpgs.forEach((jpg, i) => {
+    const pid = 3 + 3 * i, cid = 4 + 3 * i, iid = 5 + 3 * i, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+    obj(cid, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(iid, () => { push(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+  });
+  const xref = len, total = 2 + 3 * n;
+  let t = `xref\n0 ${total + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= total; i++) t += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(t); push(`trailer\n<< /Size ${total + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return parts;
+}
+const PW = 1240, PH = 1754, PM = 90, PFONT = 'Arial, "Segoe UI", "David", sans-serif';
+async function loadImg(blob) {
+  const u = URL.createObjectURL(blob);
+  try { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); }
+  finally { setTimeout(() => URL.revokeObjectURL(u), 2000); }
+}
+async function visitPdf(v) {
+  const f = v.f, pages = [], W = PW - 2 * PM, R = PW - PM; let cv, g, y;
+  const newPage = () => { cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'top'; y = PM; pages.push(cv); };
+  const font = (sz, b) => { g.font = `${b ? 'bold ' : ''}${sz}px ${PFONT}`; };
+  const wrap = (text, maxW, sz, b) => { font(sz, b); const out = []; for (const para of String(text).split('\n')) { let line = ''; for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (line && g.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; } out.push(line); } return out; };
+  const ensure = h => { if (y + h > PH - PM) newPage(); };
+  const heading = t => { ensure(110); font(30, true); g.fillStyle = '#1F3864'; g.fillText(t, R, y); y += 44; g.fillRect(PM, y, W, 4); y += 20; };
+  const para = t => { const lines = wrap(t, W, 24); for (const ln of lines) { ensure(36); font(24); g.fillStyle = '#111'; g.fillText(ln, R, y); y += 36; } y += 14; };
+  const table = rows => {
+    const kw = W * 0.3;
+    for (const [k, val] of rows) {
+      if (val === undefined || val === null || String(val).trim() === '') continue;
+      const lines = wrap(String(val), W - kw - 28, 22); const h = lines.length * 33 + 18; ensure(h);
+      g.fillStyle = '#EEF2F7'; g.fillRect(R - kw, y, kw, h); g.strokeStyle = '#C9D3DF'; g.lineWidth = 2; g.strokeRect(PM, y, W, h);
+      g.beginPath(); g.moveTo(R - kw, y); g.lineTo(R - kw, y + h); g.stroke();
+      font(22, true); g.fillStyle = '#111'; g.fillText(k, R - 14, y + 9);
+      font(22); lines.forEach((ln, i) => g.fillText(ln, R - kw - 14, y + 9 + i * 33)); y += h;
+    }
+    y += 22;
+  };
+  const photos = async items => {
+    const gap = 26, cw = (W - gap) / 2; let col = 0, rowY = y, rowH = 0;
+    for (const p of items) {
+      const o = await photoGet(p.id).catch(() => null); if (!o) continue;
+      let img; try { img = await loadImg(o.blob); } catch (e) { continue; }
+      let ih = cw * img.naturalHeight / img.naturalWidth; if (ih > 620) ih = 620; const iw = ih * img.naturalWidth / img.naturalHeight;
+      const cap = p.caption ? wrap(p.caption, cw, 20) : []; const h = ih + 10 + cap.length * 28;
+      if (col === 0) { ensure(h); rowY = y; rowH = 0; }
+      const right = R - col * (cw + gap);
+      g.drawImage(img, right - cw + (cw - iw) / 2, rowY, iw, ih);
+      font(20); g.fillStyle = '#333'; cap.forEach((ln, i) => g.fillText(ln, right, rowY + ih + 10 + i * 28));
+      rowH = Math.max(rowH, h); col++;
+      if (col === 2) { col = 0; y = rowY + rowH + 26; }
+    }
+    if (col === 1) y = rowY + rowH + 26;
+    y += 6;
+  };
+  newPage();
+  font(40, true); g.fillStyle = '#1F3864'; g.fillText('דוח ביקור בנכס', R, y); y += 58;
+  font(24); g.fillStyle = '#555'; g.fillText([f.address, heDate(f.date)].filter(Boolean).join('   |   '), R, y); y += 56;
+  table([['כתובת', f.address], ['תאריך הביקור', heDate(f.date)], ['נוכח בביקור', f.present], ['גובה ברוטו (מטר)', f.hGross], ['גובה נטו (מטר)', f.hNet]]);
+  if (f.descBuilding) { heading('תיאור המבנה'); para(f.descBuilding); }
+  if (f.descArea) { heading('תיאור הסביבה'); para(f.descArea); }
+  if (f.bN || f.bS || f.bE || f.bW) { heading('גבולות הנכס'); table([['מצפון', f.bN], ['מדרום', f.bS], ['ממזרח', f.bE], ['ממערב', f.bW]]); }
+  if (f.notes) { heading('הערות על הנכס'); para(f.notes); }
+  for (const kind of ['ext', 'int', 'env']) { const items = v.photos.filter(p => p.kind === kind); if (items.length) { heading(KINDS[kind]); await photos(items); } }
+  const others = v.photos.filter(p => p.kind === 'vid' || p.kind === 'aud');
+  if (others.length) { heading('סרטונים והקלטות'); let nv = 0, na = 0; table(others.map(p => [p.kind === 'vid' ? `סרטון ${++nv}` : `הקלטה ${++na}`, p.caption || '(ללא תיאור)'])); }
+  pages.forEach((pc, i) => { const c2 = pc.getContext('2d'); c2.font = `18px ${PFONT}`; c2.fillStyle = '#888'; c2.textAlign = 'center'; c2.direction = 'ltr'; c2.fillText(`${i + 1} / ${pages.length}`, PW / 2, PH - 55); });
+  const jpgs = [];
+  for (const pc of pages) { const b = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.85)); jpgs.push(new Uint8Array(await b.arrayBuffer())); pc.width = pc.height = 1; }
+  return buildPdf(jpgs, PW, PH);
+}
+const pdfName = v => `דוח ביקור - ${clean(v.f.address) || 'ללא כתובת'}${v.f.date ? ' ' + heDate(v.f.date) : ''}.pdf`;
+async function savePdf() {
+  if (!cur) return; toast('מכין PDF…');
+  try { const parts = await visitPdf(cur); if (await download(parts, pdfName(cur), 'application/pdf')) toast('ה-PDF נשמר'); }
+  catch (e) { alert('לא הצלחתי ליצור PDF. אפשר להשתמש בכפתור ההדפסה.'); }
+}
+
 // ---------- summary page ----------
 async function openSummary() {
   if (!cur) return; clearTimeout(saveT); persist();
   const v = cur, f = v.f, nl = t => esc(t || '').replace(/\n/g, '<br>');
   const row = (k, val) => val ? `<tr><td class="k">${k}</td><td>${nl(val)}</td></tr>` : '';
-  let h = `<div class="sumbar"><button class="btn pri" data-act="print">הדפסה / שמירה כ-PDF</button><button class="btn" data-act="closesum">חזרה לביקור</button></div><div class="sum">
+  let h = `<div class="sumbar"><button class="btn pri" data-act="savepdf">שמירת PDF</button><button class="btn" data-act="print">הדפסה</button><button class="btn" data-act="closesum">חזרה לביקור</button></div><div class="sum">
     <h1>דוח ביקור בנכס</h1><p class="sub">${esc(f.address || '')}${f.date ? ' · ' + heDate(f.date) : ''}</p>
     <table>${row('כתובת', f.address)}${row('תאריך הביקור', heDate(f.date))}${row('נוכח בביקור', f.present)}${row('גובה ברוטו (מטר)', f.hGross)}${row('גובה נטו (מטר)', f.hNet)}</table>`;
   if (f.descBuilding) h += `<h2>תיאור המבנה</h2><p class="txt">${nl(f.descBuilding)}</p>`;
