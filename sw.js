@@ -1,4 +1,4 @@
-const CACHE = 'bikur-v11';
+const CACHE = 'bikur-v12';
 const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => c.addAll(LIBS.map(u => new Request(u, { mode: 'cors' }))).catch(() => { }))).then(() => self.skipWaiting())); });

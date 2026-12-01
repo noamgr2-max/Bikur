@@ -144,6 +144,8 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 .dhead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .dbody{direction:ltr;flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 8px calc(20px + env(safe-area-inset-bottom,0px))}
 .dpages{min-width:100%;margin:0 auto}
+.pg{width:100%;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pg canvas{margin:0!important;box-shadow:none!important}
 .dbody canvas,.dbody img{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .dbody .msg{color:#fff;text-align:center;padding:30px 10px}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
@@ -752,7 +754,7 @@ function loadPdfJs() {
   });
   return pdfjsReady;
 }
-let docOpenId = null, docToken = 0;
+let docOpenId = null, docToken = 0, docObserver = null;
 async function openDoc(id) {
   const v = cur; if (!v) return; const p = v.photos.find(x => x.id === id); if (!p) return;
   const o = await photoGet(id).catch(() => null); if (!o) { toast('הקובץ לא נמצא'); return; }
@@ -765,15 +767,26 @@ async function openDoc(id) {
   try {
     const doc = await lib.getDocument({ data: new Uint8Array(await o.blob.arrayBuffer()), cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/', useSystemFonts: true }).promise;
     if (token !== docToken) return; body.innerHTML = '<div class="dpages" id="dpages"></div>'; applyZoom(1);
-    const wrap = $('#dpages'), maxPx = doc.numPages > 8 ? 4e6 : doc.numPages > 3 ? 8e6 : 14e6;
+    const wrap = $('#dpages'), slots = [];
     for (let i = 1; i <= doc.numPages; i++) {
-      if (token !== docToken) return;
-      const page = await doc.getPage(i), base = page.getViewport({ scale: 1 });
-      const scale = Math.min(8, Math.sqrt(maxPx / (base.width * base.height)));
-      const vp = page.getViewport({ scale });
-      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); wrap.appendChild(c);
-      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const page = await doc.getPage(i); if (token !== docToken) return;
+      const base = page.getViewport({ scale: 1 }), d = document.createElement('div');
+      d.className = 'pg'; d.style.aspectRatio = `${base.width} / ${base.height}`; d.dataset.n = i; wrap.appendChild(d);
+      slots.push({ d, page, base, rendered: false, busy: false });
     }
+    const render = async sl => {
+      if (sl.busy || sl.rendered || token !== docToken) return; sl.busy = true;
+      const scale = Math.min(8, Math.sqrt(8e6 / (sl.base.width * sl.base.height)));
+      const vp = sl.page.getViewport({ scale }), c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      try { await sl.page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; if (token === docToken) { sl.d.innerHTML = ''; sl.d.appendChild(c); sl.rendered = true; } } catch (e) { }
+      sl.busy = false;
+    };
+    const drop = sl => { const c = sl.d.querySelector('canvas'); if (c) { c.width = c.height = 1; } sl.d.innerHTML = ''; sl.rendered = false; };
+    docObserver = new IntersectionObserver(entries => {
+      for (const en of entries) { const sl = slots[en.target.dataset.n - 1]; if (en.isIntersecting) render(sl); else if (sl.rendered) drop(sl); }
+    }, { root: body, rootMargin: '80% 0px' });
+    slots.forEach(sl => docObserver.observe(sl.d));
   } catch (e) { body.innerHTML = '<p class="msg">לא הצלחתי להציג את הקובץ. אפשר ללחוץ "שיתוף" ולפתוח אותו באפליקציה אחרת.</p>'; }
 }
 const ZOOMS = [1, 1.5, 2, 3, 4]; let zoomI = 0;
@@ -784,7 +797,7 @@ function zoomBy(d) {
   applyZoom(); body.scrollLeft = cx * z / old - body.clientWidth / 2; body.scrollTop = cy * z / old - body.clientHeight / 2;
 }
 $('#zoomIn').onclick = () => zoomBy(1); $('#zoomOut').onclick = () => zoomBy(-1);
-$('#docClose').onclick = () => { docToken++; docOpenId = null; $('#docView').classList.add('hidden'); $('#docBody').innerHTML = ''; document.body.style.overflow = ''; };
+$('#docClose').onclick = () => { if (docObserver) { docObserver.disconnect(); docObserver = null; } $('#docBody').querySelectorAll('canvas').forEach(c => { c.width = c.height = 1; }); docToken++; docOpenId = null; $('#docView').classList.add('hidden'); $('#docBody').innerHTML = ''; document.body.style.overflow = ''; };
 $('#docShare').onclick = async () => {
   if (!cur || !docOpenId) return; const p = cur.photos.find(x => x.id === docOpenId); const o = await photoGet(docOpenId).catch(() => null); if (!p || !o) return;
   await download([new Uint8Array(await o.blob.arrayBuffer())], `${clean(p.caption) || 'מסמך'}.${p.ext || 'pdf'}`, p.type || 'application/pdf');
