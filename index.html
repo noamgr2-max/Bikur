@@ -124,6 +124,15 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
   #printView{display:block!important}
   .sum{padding:0;border-radius:0}
 }
+.danger{margin:28px auto 0;max-width:520px;text-align:center;color:var(--muted)}
+.danger summary{cursor:pointer;padding:10px;font-size:15px;text-decoration:underline;list-style:none}
+.danger summary::-webkit-details-marker{display:none}
+.danger p{font-size:14px;margin:4px 0 12px}
+.trash{margin-top:22px;background:var(--surface);border:1.5px dashed var(--line);border-radius:12px;padding:14px 16px}
+.trash h3{margin:0 0 4px;font-size:17px}.trash .note{color:var(--muted);font-size:14px;margin:0 0 10px}
+.trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.trow .n{flex:1 1 160px;min-width:0}.trow .n small{display:block;color:var(--muted);font-size:13px}
+.trow .btn{min-height:42px;padding:8px 12px;font-size:15px}
 .saved{color:var(--muted);font-size:14px;text-align:center;margin:4px 0 10px}
 .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw;text-align:center}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
@@ -138,6 +147,7 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
 <main>
   <section id="listView">
     <div class="visits" id="visits"></div>
+    <button class="btn pri big" style="margin-top:16px" data-act="allphotos">ייצוא כל הביקורים: PDF וכל הקבצים</button>
     <div class="backup">
       <b>גיבוי לקבצים בטלפון</b>
       <span>הנתונים נשמרים במכשיר גם אחרי סגירה. בסוף היום כדאי לשמור גיבוי לקבצים, ליתר ביטחון.</span>
@@ -146,9 +156,12 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
     <div class="foot">
       הכול נשמר רק בטלפון שלך.<br>
       <button class="linkbtn" data-act="xlsx">ייצוא סיכום כל הביקורים לאקסל</button>
-      <button class="linkbtn" data-act="allphotos">ייצוא כל הביקורים (PDF וקבצים)</button><br>
-      <button class="linkbtn" data-act="clearall">מחיקת כל הביקורים</button>
     </div>
+    <div id="trash"></div>
+    <details class="danger"><summary>אפשרויות מחיקה</summary>
+      <p>מחיקה מעבירה את הביקורים לסל המחזור. אפשר לשחזר אותם משם במשך 30 יום.</p>
+      <button class="btn danger" data-act="clearall">העברת כל הביקורים לסל המחזור</button>
+    </details>
   </section>
   <section id="formView" class="hidden"></section>
   <section id="printView" class="hidden"></section>
@@ -432,18 +445,35 @@ function renderList() {
   $('#listView').classList.remove('hidden'); $('#formView').classList.add('hidden'); $('#printView').classList.add('hidden');
   $('#backBtn').classList.add('hidden'); $('#newBtn').classList.remove('hidden');
   $('#title').textContent = 'ביקורים בנכסים';
-  const box = $('#visits');
-  if (!state.visits.length) {
+  const box = $('#visits'), live = state.visits.filter(v => !v.deleted);
+  renderTrash();
+  if (!live.length) {
     box.innerHTML = `<div class="empty"><h2>אין עדיין ביקורים</h2><p>לכל נכס פותחים עמוד ביקור, ממלאים פרטים ומצלמים. הכול נשמר אוטומטית.</p><button class="btn pri big" data-act="new">פתיחת ביקור חדש</button></div>`;
     return;
   }
-  box.innerHTML = state.visits.slice().reverse().map(v => {
+  box.innerHTML = live.slice().reverse().map(v => {
     const g = v.f.present ? 'נוכח: ' + v.f.present : '';
     return `<button class="visit" data-open="${v.id}"><span class="t">${esc(vTitle(v))}</span>
       <span class="m">${esc(heDate(v.f.date))}${v.photos.length ? ` · ${v.photos.length} קבצים` : ''}</span>
       ${g ? `<span class="m">${esc(g)}</span>` : ''}</button>`;
   }).join('');
 }
+
+function renderTrash() {
+  const t = $('#trash'), dead = state.visits.filter(v => v.deleted);
+  if (!dead.length) { t.innerHTML = ''; return; }
+  t.innerHTML = `<div class="trash"><h3>סל המחזור (${dead.length})</h3><p class="note">ביקורים שנמחקו נשמרים כאן 30 יום, ואז נמחקים לצמיתות.</p>
+    ${dead.map(v => `<div class="trow"><span class="n">${esc(vTitle(v))}<small>נמחק ב־${new Date(v.deleted).toLocaleDateString('he-IL')}</small></span>
+      <button class="btn pri" data-restore="${v.id}">שחזור</button><button class="btn danger" data-purge="${v.id}">מחיקה לצמיתות</button></div>`).join('')}</div>`;
+}
+const live = () => state.visits.filter(v => !v.deleted);
+function typeToConfirm(word, what) {
+  const t = prompt(`${what}\n\nכדי לאשר, הקלד את המילה: ${word}`);
+  if (t === null) return false;
+  if (t.trim() !== word) { alert('המילה לא הוקלדה נכון, ולכן שום דבר לא נמחק.'); return false; }
+  return true;
+}
+async function purgeVisit(v) { for (const p of v.photos) { try { await photoDel(p.id); } catch (e) { } } state.visits = state.visits.filter(x => x.id !== v.id); }
 
 // ---------- visit page ----------
 function inp(k, label, o = {}) {
@@ -487,8 +517,11 @@ function renderVisit() {
   <div class="btnrow" style="justify-content:center;margin-top:16px">
     <button class="btn pri" data-act="exportone">ייצוא: PDF וכל הקבצים</button>
     <button class="btn" data-act="summary">תצוגת דף הסיכום</button>
-    <button class="btn danger" data-act="delete">מחיקת הביקור</button>
-  </div>`;
+  </div>
+  <details class="danger" style="margin-top:90px"><summary>אפשרויות מחיקה</summary>
+    <p>הביקור יעבור לסל המחזור בעמוד הראשי, ואפשר לשחזר אותו משם במשך 30 יום.</p>
+    <button class="btn danger" data-act="delete">העברת הביקור לסל המחזור</button>
+  </details>`;
   renderPhotos();
   window.scrollTo(0, 0);
 }
@@ -564,6 +597,14 @@ async function addMedia(files, kind) {
 // ---------- events ----------
 document.addEventListener('click', async e => {
   const op = e.target.closest('[data-open]'); if (op) { openVisit(op.dataset.open); return; }
+  const rs = e.target.closest('[data-restore]'); if (rs) { const v = state.visits.find(x => x.id === rs.dataset.restore); if (v) { delete v.deleted; persist(); renderList(); toast('הביקור שוחזר'); } return; }
+  const pg = e.target.closest('[data-purge]');
+  if (pg) {
+    const v = state.visits.find(x => x.id === pg.dataset.purge); if (!v) return;
+    if (!confirm(`למחוק לצמיתות את "${vTitle(v)}" ואת כל הקבצים שלו? אי אפשר לשחזר אחר כך.`)) return;
+    if (!typeToConfirm('מחק', 'מחיקה לצמיתות.')) return;
+    await purgeVisit(v); persist(); renderList(); toast('נמחק לצמיתות'); return;
+  }
   const cb = e.target.closest('[data-capt]'); if (cb) { pendingKind = cb.dataset.capt; $(pendingKind === 'vid' ? '#vcam' : '#cam').click(); return; }
   const gb = e.target.closest('[data-gal]'); if (gb) { pendingKind = gb.dataset.gal; $(pendingKind === 'vid' ? '#vgal' : '#gal').click(); return; }
   const c = e.target.closest('[data-cat]');
@@ -586,7 +627,7 @@ document.addEventListener('click', async e => {
   if (act === 'new') newVisit();
   else if (act === 'back') { if (rec) rec.stop(); clearTimeout(saveT); persist(); renderList(); }
   else if (act === 'exportone') exportPhotos([cur]);
-  else if (act === 'allphotos') exportPhotos(state.visits);
+  else if (act === 'allphotos') exportPhotos(live());
   else if (act === 'xlsx') exportXlsx();
   else if (act === 'rec') toggleRec();
   else if (act === 'summary') openSummary();
@@ -597,15 +638,15 @@ document.addEventListener('click', async e => {
   else if (act === 'backup') saveBackup();
   else if (act === 'restore') $('#restoreInput').click();
   else if (act === 'delete') {
-    if (!confirm('למחוק את הביקור ואת כל התמונות שלו?')) return;
-    for (const p of cur.photos) { try { await photoDel(p.id); } catch (er) { } }
-    state.visits = state.visits.filter(v => v.id !== cur.id); persist(); toast('הביקור נמחק'); renderList();
+    if (!confirm(`להעביר את "${vTitle(cur)}" לסל המחזור?`)) return;
+    if (!typeToConfirm('מחק', 'הביקור יעבור לסל המחזור.')) return;
+    cur.deleted = new Date().toISOString(); persist(); renderList(); toast('הביקור הועבר לסל המחזור');
   }
   else if (act === 'clearall') {
-    if (!state.visits.length) return;
-    if (!confirm('למחוק את כל הביקורים והתמונות מהטלפון? כדאי לייצא קודם.')) return;
-    try { await photoClear(); } catch (er) { }
-    state.visits = []; persist(); renderList(); toast('הכול נמחק');
+    const l = live(); if (!l.length) return;
+    if (!confirm(`להעביר את כל ${l.length} הביקורים לסל המחזור? כדאי לייצא קודם.`)) return;
+    if (!typeToConfirm('מחק הכל', 'כל הביקורים יעברו לסל המחזור.')) return;
+    const now = new Date().toISOString(); l.forEach(v => v.deleted = now); persist(); renderList(); toast('הביקורים הועברו לסל המחזור');
   }
 });
 document.addEventListener('input', e => {
@@ -646,7 +687,7 @@ async function exportPhotos(list) {
   if (await download(zipParts(files), name + '.zip', 'application/zip')) toast('הקובץ נשמר');
 }
 async function exportXlsx() {
-  if (!state.visits.length) { toast('אין ביקורים לייצוא'); return; }
+  const L = live(); if (!L.length) { toast('אין ביקורים לייצוא'); return; }
   const cols = [
     { h: '#', kind: 'num', g: (v, i) => i + 1 }, { h: 'תאריך', g: v => heDate(v.f.date) }, { h: 'כתובת', g: v => v.f.address },
     { h: 'נוכח בביקור', g: v => v.f.present }, { h: 'גובה ברוטו (מטר)', kind: 'num', g: v => v.f.hGross }, { h: 'גובה נטו (מטר)', kind: 'num', g: v => v.f.hNet },
@@ -658,7 +699,7 @@ async function exportXlsx() {
     { h: 'מספר הקלטות', kind: 'num', g: v => v.photos.filter(p => p.kind === 'aud').length || '' },
   ];
 
-  const rows = state.visits.map((v, i) => cols.map(c => c.g(v, i)));
+  const rows = L.map((v, i) => cols.map(c => c.g(v, i)));
   if (await download(buildXlsx(cols, rows, 'ביקורים'), `ביקורים ${heDate(today())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('קובץ האקסל נשמר');
 }
 
@@ -833,7 +874,9 @@ $('#restoreInput').addEventListener('change', async e => {
   } catch (err) { alert('לא הצלחתי לטעון את הקובץ. יש לבחור קובץ "גיבוי ביקורים" שנשמר מהאפליקציה.'); }
 });
 
-load(); renderList();
+load();
+(async () => { const lim = Date.now() - 30 * 864e5; const old = state.visits.filter(v => v.deleted && Date.parse(v.deleted) < lim); for (const v of old) await purgeVisit(v); if (old.length) persist(); renderList(); })();
+renderList();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 </script>
